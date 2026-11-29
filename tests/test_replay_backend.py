@@ -1,15 +1,26 @@
 """The replay backend (`tests/replay_backend.py`), a test double of the backend contract:
 its operations against Psi4's on the same fitted integrals, and the calculations of a
-dimer on it, which call nothing in Psi4."""
+dimer on it, which call nothing in Psi4, and what still needs a Psi4 backend."""
+
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import psi4
 import pytest
 
-from prop_sapt import calc_densities, calc_property, calc_sapt_energy
+from prop_sapt import (
+    artifacts,
+    calc_densities,
+    calc_property,
+    calc_sapt_energy,
+    densities,
+    export_trexio,
+    runner,
+)
 
 from .replay_backend import ReplayBackend, no_psi4_calls
+from .test_trexio_export import needs_trexio
 
 # The replay redoes J/K and the Hessian products in NumPy, Psi4 in its DF J/K objects:
 # on He-H2 the J/K agree to 6e-13 and the Hessian products to 1.1e-10 (on values up to
@@ -216,3 +227,93 @@ def test_no_psi4_calls_blocks_psi4():
         psi4.core.print_out("")
 
     assert psi4.core.get_global_option is get_option
+
+
+def test_record_rejects_rks():
+    with pytest.raises(ValueError, match="replays RHF calculations, not RKS"):
+        ReplayBackend.record(SimpleNamespace(reference="RKS"))
+
+
+def test_no_cpscf_jk_objects(replay_dimer):
+    """The replay has no CPSCF J/K types: the `cpscf_type` option must stay None."""
+
+    reference = replay_dimer.backend.monomers["A"]
+    vector = np.zeros((reference.ndocc, reference.nmo - reference.ndocc))
+    with pytest.raises(ValueError, match="no CPSCF J/K objects"):
+        replay_dimer.backend.orbital_hessian_product("A", [vector], cpscf_jk=object())
+
+    for cpscf_type in ["DIRECT", "DF"]:
+        with pytest.raises(NotImplementedError, match="ReplayBackend has no CPSCF J/K"):
+            with replay_dimer.use_cpscf_type(cpscf_type):
+                pass
+    assert replay_dimer._cpscf_key is None
+
+
+# What still reads Psi4 objects of the dimer: the saving paths below, which step 1.5 of
+# the backend work moves onto the backend. Until then each fails with the error of the
+# dimer's Psi4 attributes.
+PSI4_BACKEND_ERROR = "belongs to the Psi4 backend, but this dimer's backend is Replay"
+
+
+@pytest.fixture
+def zero_densities(replay_dimer, monkeypatch):
+    """`calc_densities` with the density matrices stubbed out as zeros, to reach its
+    saving paths at no cost."""
+
+    nbf = replay_dimer.nbf
+    monkeypatch.setattr(
+        densities,
+        "calc_density_matrix",
+        lambda dimer, monomer, orbital_basis: {"pol": np.zeros((nbf, nbf))},
+    )
+
+    return {key: np.zeros((nbf, nbf)) for key in ["pol_A", "pol_B", "pol"]}
+
+
+def test_bundle_metadata_needs_psi4(replay_dimer, zero_densities, tmp_path):
+    """The bundles record the Psi4 basis set and options."""
+
+    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
+        artifacts.artifact_metadata(replay_dimer)
+    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
+        artifacts.save_densities(
+            tmp_path / "densities.npz", zero_densities, replay_dimer
+        )
+    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
+        calc_densities(replay_dimer, save_matrices=True, matrices_dir=str(tmp_path))
+
+
+def test_npy_matrices_need_psi4(replay_dimer, zero_densities, tmp_path):
+    """The deprecated .npy files come with the monomer wavefunctions of Psi4."""
+
+    with (
+        pytest.warns(FutureWarning),
+        pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR),
+    ):
+        calc_densities(
+            replay_dimer,
+            save_matrices=True,
+            matrices_dir=str(tmp_path),
+            matrix_format="npy",
+        )
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [{"cubes": True, "fchk": False}, {"cubes": False, "fchk": True}],
+    ids=["cubes", "fchk"],
+)
+def test_runner_monomer_references_need_psi4(replay_dimer, tmp_path, settings):
+    """The runner's monomer cubes and .fchk files are of the Psi4 wavefunctions."""
+
+    config = SimpleNamespace(method_tag="hf", reference="RHF")
+    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
+        runner._task_monomer_references(replay_dimer, config, tmp_path, settings)
+
+
+@needs_trexio
+def test_trexio_export_needs_psi4(replay_dimer, zero_densities, tmp_path):
+    """The TREXIO files take the basis set of Psi4's."""
+
+    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
+        export_trexio(zero_densities, tmp_path, dimer=replay_dimer)
