@@ -1,16 +1,27 @@
 """The replay backend (`tests/replay_backend.py`), a test double of the backend contract:
-its operations against Psi4's on the same fitted integrals."""
+its operations against Psi4's on the same fitted integrals, and the calculations of a
+dimer on it, which call nothing in Psi4."""
 
 import numpy as np
+import pandas as pd
+import psi4
 import pytest
 
-from .replay_backend import ReplayBackend
+from prop_sapt import calc_densities, calc_property, calc_sapt_energy
+
+from .replay_backend import ReplayBackend, no_psi4_calls
 
 # The replay redoes J/K and the Hessian products in NumPy, Psi4 in its DF J/K objects:
 # on He-H2 the J/K agree to 6e-13 and the Hessian products to 1.1e-10 (on values up to
 # 16, MemDFJK in `cphf_Hx` against DiskDFJK in `compute_jk`).
 JK_ATOL = 1e-11
 HESSIAN_ATOL = 1e-9
+# What that leaves in the results, on He-H2: 5e-13 in the induction amplitudes, 3e-15
+# in the SAPT energies, 5e-14 in the properties and 4.4e-11 in the AO density matrices.
+AMPLITUDES_ATOL = 1e-11
+ENERGIES_ATOL = 1e-12
+PROPERTIES_ATOL = 1e-12
+DENSITIES_ATOL = 1e-9
 
 
 @pytest.fixture(scope="module")
@@ -116,3 +127,92 @@ def test_orbital_hessian_product_of_nothing(backends):
     _, replay = backends
 
     assert replay.orbital_hessian_product("A", []) == []
+
+
+@pytest.fixture(scope="module")
+def results(matched_psi4_dimer, replay_dimer, tmp_path_factory):
+    """The calculations of the Psi4 dimer and of its replay, the replay's with every
+    call into Psi4 blocked: one that is made fails them all, naming the call."""
+
+    csv = str(tmp_path_factory.mktemp("replay") / "results.csv")
+    x_dipole = matched_psi4_dimer.backend.dipole_integrals()[0]
+
+    def calculate(dimer):
+        return {
+            "cpscf_ra": dimer.get_cpscf_ra(),
+            "cpscf_sb": dimer.get_cpscf_sb(),
+            "sapt": calc_sapt_energy(dimer, results=False, response="both"),
+            "dipole": calc_property(dimer, "dipole", response="both", results=csv),
+            "matrix": calc_property(dimer, x_dipole, results=csv),
+            "densities": calc_densities(dimer),
+        }
+
+    psi4_results = calculate(matched_psi4_dimer)
+    with no_psi4_calls():
+        replay_results = calculate(replay_dimer)
+
+    return psi4_results, replay_results
+
+
+@pytest.mark.parametrize("amplitudes", ["cpscf_ra", "cpscf_sb"])
+def test_induction_amplitudes_match_psi4(results, amplitudes):
+    psi4_results, replay_results = results
+
+    np.testing.assert_allclose(
+        replay_results[amplitudes],
+        psi4_results[amplitudes],
+        rtol=0,
+        atol=AMPLITUDES_ATOL,
+    )
+
+
+def test_sapt_energies_match_psi4(results):
+    """All terms, coupled and uncoupled."""
+
+    psi4_results, replay_results = results
+
+    pd.testing.assert_series_equal(
+        replay_results["sapt"], psi4_results["sapt"], rtol=0, atol=ENERGIES_ATOL
+    )
+
+
+@pytest.mark.parametrize("prop", ["dipole", "matrix"])
+def test_properties_match_psi4(results, prop):
+    """The induced dipole, and a property of an AO matrix (its x component)."""
+
+    psi4_results, replay_results = results
+
+    pd.testing.assert_frame_equal(
+        replay_results[prop], psi4_results[prop], rtol=0, atol=PROPERTIES_ATOL
+    )
+
+
+def test_densities_match_psi4(results):
+    psi4_results, replay_results = results
+
+    assert replay_results["densities"].keys() == psi4_results["densities"].keys()
+    for key, density in replay_results["densities"].items():
+        np.testing.assert_allclose(
+            density,
+            psi4_results["densities"][key],
+            rtol=0,
+            atol=DENSITIES_ATOL,
+            err_msg=key,
+        )
+
+
+def test_no_psi4_calls_blocks_psi4():
+    """The guard of the calculations above blocks Psi4's functions and classes, but
+    `print_out`, and gives them back afterwards."""
+
+    get_option = psi4.core.get_global_option
+    with no_psi4_calls():
+        with pytest.raises(AssertionError, match="called psi4.core.get_global_option"):
+            psi4.core.get_global_option("BASIS")
+        with pytest.raises(AssertionError, match="called psi4.core.Matrix"):
+            psi4.core.Matrix(2, 2)
+        with pytest.raises(AssertionError, match="called psi4.energy"):
+            psi4.energy("scf")
+        psi4.core.print_out("")
+
+    assert psi4.core.get_global_option is get_option
