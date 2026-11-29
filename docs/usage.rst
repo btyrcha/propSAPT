@@ -67,6 +67,8 @@ monomer SCFs and the integrals that propSAPT works from. Its Psi4 objects are al
 dimer, as ``dimer.wfnA`` and ``dimer.wfnB`` (the monomer wavefunctions), ``dimer.mints``
 and ``dimer.dimer_wfn``, and through ``get_psi4_molecule()`` and ``get_psi4_basisset()``.
 These attributes are read-only, since replacing one would not change the calculations.
+:meth:`Dimer.from_backend <prop_sapt.molecule.Dimer.from_backend>` makes a dimer of a
+backend that has run already, such as a ``Psi4Backend`` built beforehand.
 
 The fragment structure is kept on the dimer as ``dimer.fragments``
 (:class:`~prop_sapt.fragments.DimerFragments`): the atoms of monomers A and B and of any

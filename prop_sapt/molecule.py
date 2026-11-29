@@ -14,6 +14,7 @@ import psi4
 from .sinfinity import sinfinity
 from .cubes import Cube, make_cube
 from .evaluate import evaluate_density, evaluate_esp, evaluate_orbital
+from .backends.base import Backend
 from .backends.psi4_backend import Psi4Backend
 from .options import PROPSAPT_OPTIONS, check_cpscf_type, check_df_basis_cpscf
 from .partition import (
@@ -87,6 +88,8 @@ class Dimer(sinfinity):
     `jk`, and so are its settings: `jk_memory` and `memory` (of the J/K objects),
     `psi4_options` and `fitting_bases`.
 
+    `Dimer.from_backend` makes a dimer of a backend calculation that has run already.
+
     Args:
         geometry (str): Dimer geometry in Psi4 format, with monomers A and B as its
             first two fragments; any further fragments are ghost atoms.
@@ -133,23 +136,7 @@ class Dimer(sinfinity):
                 memory=memory,
             )
 
-            # initialize parent class
-            super().__init__(backend)
-
-            # induction amplitudes with the monomer SCF's J/K objects, as in IND2,r
-            self.cpscf_ra = None
-            self.cpscf_sb = None
-
-            # the CPSCF type in use, see `use_cpscf_type`; None is the monomer SCF's J/K
-            self._cpscf_key: tuple[str, str | None] | None = None
-            # induction amplitudes of the other CPSCF types, keyed (monomer, type)
-            self._other_cpscf_amplitudes: dict[tuple, np.ndarray] = {}
-
-            # theta amplitudes of the exchange density matrices,
-            # see `get_theta_amplitudes`
-            self.theta_amplitudes: dict[str, np.ndarray | tuple[np.ndarray, ...]] = {}
-            # the CPSCF type they were calculated with
-            self._theta_cpscf_key: tuple[str, str | None] | None = None
+            self._setup(backend)
 
             # print time
             logger.info(
@@ -157,6 +144,72 @@ class Dimer(sinfinity):
                 f"{(time() - t_start):5.2f} seconds."
             )
         logger.info("*" * 80)
+
+    @classmethod
+    def from_backend(cls, backend: Backend) -> "Dimer":
+        """
+        A dimer of a backend calculation that has run already, such as a
+        `prop_sapt.backends.psi4_backend.Psi4Backend` built beforehand. Nothing is
+        calculated again: the dimer works from the backend's monomer SCFs and integrals.
+
+        The dimer has no `geometry` string (None). Its Psi4 attributes (`wfnA`, `mints`,
+        `get_psi4_basisset()`, ...) need a Psi4 backend and raise an `AttributeError`
+        for any other.
+
+        Args:
+            backend (Backend): The finished reference calculation of the dimer.
+
+        Raises:
+            TypeError: If `backend` is not a `prop_sapt.backends.Backend`.
+
+        Returns:
+            Dimer: The dimer, with `backend` kept as its `backend`.
+        """
+
+        if not isinstance(backend, Backend):
+            raise TypeError(
+                "`backend` should be a `prop_sapt.backends.Backend`, "
+                f"not a {type(backend).__name__}!"
+            )
+
+        t_start = time()
+        logger.info("*" * 80)
+        logger.info("Initializing Dimer object from its backend...")
+
+        dimer = cls.__new__(cls)
+        with backend.timer():
+            dimer.geometry = None
+            dimer._setup(backend)
+
+            logger.info(
+                "...finished initializing Dimer object in "
+                f"{(time() - t_start):5.2f} seconds."
+            )
+        logger.info("*" * 80)
+
+        return dimer
+
+    def _setup(self, backend: Backend):
+        """The part of the construction that only needs the backend: the SAPT arrays
+        and the empty caches of the amplitudes."""
+
+        # initialize parent class
+        super().__init__(backend)
+
+        # induction amplitudes with the monomer SCF's J/K objects, as in IND2,r
+        self.cpscf_ra = None
+        self.cpscf_sb = None
+
+        # the CPSCF type in use, see `use_cpscf_type`; None is the monomer SCF's J/K
+        self._cpscf_key: tuple[str, str | None] | None = None
+        # induction amplitudes of the other CPSCF types, keyed (monomer, type)
+        self._other_cpscf_amplitudes: dict[tuple, np.ndarray] = {}
+
+        # theta amplitudes of the exchange density matrices,
+        # see `get_theta_amplitudes`
+        self.theta_amplitudes: dict[str, np.ndarray | tuple[np.ndarray, ...]] = {}
+        # the CPSCF type they were calculated with
+        self._theta_cpscf_key: tuple[str, str | None] | None = None
 
     # the Psi4 backend's objects, for compatibility
     dimer = _Psi4Attribute("molecule", doc="The dimer's `psi4.core.Molecule`.")
