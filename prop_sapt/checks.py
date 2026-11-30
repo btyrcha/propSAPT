@@ -34,14 +34,9 @@ import sys
 import warnings
 from collections.abc import Mapping
 import numpy as np
-import psi4
 
-from .evaluate import (
-    _check_basisset,
-    _get_chunk_size,
-    _iter_phi_chunks,
-    _prepare_points,
-)
+from .backends.psi4_basis import BasisLike, as_ao_basis
+from .evaluate import _get_chunk_size, _iter_phi_chunks, _prepare_points
 from .options import PROPSAPT_OPTIONS
 
 logger = logging.getLogger(__name__)
@@ -124,7 +119,7 @@ def check_partition_of_unity(
     points: np.ndarray,
     weights: np.ndarray,
     fragment_weights: Mapping[str, np.ndarray],
-    basisset: psi4.core.BasisSet,
+    basisset: BasisLike,
     atol: float | None = None,
     where: str = "",
     chunk_size: int | None = None,
@@ -151,7 +146,7 @@ def check_partition_of_unity(
             last axis.
         fragment_weights (Mapping[str, np.ndarray]): Weight w_X of each fragment at the
             points, with the same shape as `weights`.
-        basisset (psi4.core.BasisSet): Basis set of the functions phi.
+        basisset (AOBasis | psi4.core.BasisSet): Basis set of the functions phi.
         atol (float | None, optional): Largest defect allowed. Defaults to the
             `check_partition_atol` option; the check is off if that is None.
         where (str, optional): What the weights belong to, for the message.
@@ -170,7 +165,7 @@ def check_partition_of_unity(
     if atol is None:
         return None
 
-    _check_basisset(basisset)
+    basis = as_ao_basis(basisset)
     points = _prepare_points(points)
     chunk_size = _get_chunk_size(chunk_size)
     points_shape = points.shape[:-1]
@@ -202,10 +197,10 @@ def check_partition_of_unity(
 
     deviating = deviation != 0.0
     scaled = (weights * deviation)[deviating]
-    nbf = basisset.nbf()
+    nbf = basis.nbf
     defect_matrix = np.zeros((nbf, nbf))
     for chunk, phi in _iter_phi_chunks(
-        points.reshape(-1, 3)[deviating], basisset, chunk_size
+        points.reshape(-1, 3)[deviating], basis, chunk_size
     ):
         defect_matrix += phi.T @ (scaled[chunk, None] * phi)
     defect = float(np.max(np.abs(defect_matrix), initial=0.0))

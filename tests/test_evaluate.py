@@ -273,6 +273,38 @@ def test_rejects_orbitals_as_rows(basisset, coeffs_A, points):
         evaluate_orbital(coeffs_A[:, :3].T, points, basisset)
 
 
-def test_requires_psi4_basisset(prepare_dimer, density_A, points):
-    with pytest.raises(TypeError):
+def test_requires_a_basis(prepare_dimer, density_A, points):
+    """An AO basis or a Psi4 basis set, and not e.g. a molecule."""
+
+    with pytest.raises(TypeError, match="`basisset` should be of type"):
         evaluate_density(density_A, points, prepare_dimer.get_psi4_molecule())
+
+
+def test_ao_basis_matches_psi4_basisset(prepare_dimer, basisset, density_A, points):
+    """The AO basis of the dimer's backend is taken as its Psi4 basis set is."""
+
+    basis = prepare_dimer.backend.basis
+
+    np.testing.assert_array_equal(
+        evaluate_basis_functions(points, basis, chunk_size=7),
+        evaluate_basis_functions(points, basisset, chunk_size=7),
+    )
+    np.testing.assert_array_equal(
+        evaluate_density(density_A, points, basis),
+        evaluate_density(density_A, points, basisset),
+    )
+    np.testing.assert_array_equal(
+        evaluate_esp(density_A, points, basis, nuclei=True),
+        evaluate_esp(density_A, points, basisset, nuclei=True),
+    )
+
+
+def test_psi4_matrix(basisset, density_A, points):
+    """A Psi4 `Matrix` is one density matrix, not a sequence of its rows."""
+
+    matrix = psi4.core.Matrix.from_array(density_A)
+
+    np.testing.assert_array_equal(
+        evaluate_density(matrix, points, basisset),
+        evaluate_density(density_A, points, basisset),
+    )

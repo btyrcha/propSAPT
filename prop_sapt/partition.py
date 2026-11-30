@@ -43,9 +43,9 @@ import numpy as np
 import psi4
 from psi4.driver import p4util
 
+from .backends.psi4_basis import as_ao_basis
 from .checks import check_charge_closure, check_partition_of_unity
 from .evaluate import (
-    _check_basisset,
     _get_chunk_size,
     _iter_phi_chunks,
     _prepare_points,
@@ -105,7 +105,7 @@ def molecular_grid(
         QuadratureGrid: Points, weights and parent atoms of the grid.
     """
 
-    _check_basisset(basisset)
+    as_ao_basis(basisset)
     radial_points = _positive_int(
         radial_points, "quadrature_radial_points", "radial_points"
     )
@@ -383,7 +383,7 @@ class FragmentOperators:
             FragmentOperators: Operators of the fragments in the basis of `basisset`.
         """
 
-        _check_basisset(basisset)
+        basis = as_ao_basis(basisset)
         points = _prepare_points(points)
         chunk_size = _get_chunk_size(chunk_size)
         names = _check_fragment_names(fragment_weights)
@@ -413,7 +413,7 @@ class FragmentOperators:
             {name: np.zeros((3, nbf, nbf)) for name in names} if dipole else None
         )
 
-        for chunk, phi in _iter_phi_chunks(flat_points, basisset, chunk_size):
+        for chunk, phi in _iter_phi_chunks(flat_points, basis, chunk_size):
             chunk_points = flat_points[chunk]
             for name in names:
                 weighted_phi = (weights[chunk] * fragment_weights[name][chunk])[

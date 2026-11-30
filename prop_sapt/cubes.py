@@ -15,9 +15,9 @@ from typing import Sequence
 import numpy as np
 import psi4
 
+from .backends.psi4_basis import as_ao_basis, molecule_arrays
 from .options import PROPSAPT_OPTIONS
 from .evaluate import (
-    _electronic_esp,
     _evaluate_on_points,
     _get_chunk_size,
     _nuclear_potential,
@@ -470,6 +470,7 @@ def make_cube(
         )
 
     basisset.print_out()
+    basis = as_ao_basis(basisset)
 
     if kwargs.get("grid", None) is not None and isinstance(kwargs["grid"], dict):
         grid = kwargs["grid"]
@@ -518,7 +519,7 @@ def make_cube(
     orbital_idx_arr = np.array(orbital_indices, dtype=int)
     esp_idx_arr = np.array(esp_indices, dtype=int)
 
-    nbf = basisset.nbf()
+    nbf = basis.nbf
     density_stack = (
         _stack_matrices([matrix[idx] for idx in density_indices], nbf)[0]
         if density_indices
@@ -534,8 +535,6 @@ def make_cube(
         if esp_indices
         else None
     )
-    if esp_indices:
-        mints = psi4.core.MintsHelper(basisset)
 
     chunk_size = _get_chunk_size(kwargs.get("chunk_size", None))
     yz_points = np.stack(
@@ -552,9 +551,9 @@ def make_cube(
         # ESP from analytic potential integrals
         if esp_indices:
             _t0 = time()
-            esp = _electronic_esp(points, mints, esp_stack)
+            esp = basis.potential(esp_stack, points)
             if esp_nuclei:
-                esp += _nuclear_potential(points, mol)
+                esp += _nuclear_potential(points, *molecule_arrays(mol))
             values[esp_idx_arr, i] = esp.reshape(slice_shape)
             t_esp += time() - _t0
 
@@ -562,7 +561,7 @@ def make_cube(
         if density_stack is not None or orbital_columns is not None:
             densities, orbitals = _evaluate_on_points(
                 points,
-                basisset,
+                basis,
                 chunk_size,
                 density_stack=density_stack,
                 orbital_columns=orbital_columns,

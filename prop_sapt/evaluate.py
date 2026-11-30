@@ -1,10 +1,11 @@
 """
 Evaluation of densities, orbitals and the electrostatic potential at arbitrary points.
 
-All functions take `points` in bohr, as an array of shape (..., 3), and the Psi4 basis
-set in which the matrices are expressed (Psi4 AO order, `basisset.nbf()` functions).
-The values are returned with the shape of `points` without its last axis, preceded by
-one axis over the matrices or orbitals when several are given.
+All functions take `points` in bohr, as an array of shape (..., 3), and the basis set in
+which the matrices are expressed, in its AO order: a `prop_sapt.backends.AOBasis`, such
+as `Dimer.basis`, or a Psi4 basis set. The values are returned with the shape of `points`
+without its last axis, preceded by one axis over the matrices or orbitals when several are
+given.
 
 Basis function values are computed for blocks of `chunk_size` points at a time, which
 bounds the memory to `chunk_size * nbf` values; the default is the
@@ -26,14 +27,15 @@ from collections.abc import Iterator
 from time import time
 from typing import Sequence
 import numpy as np
-import psi4
 
+from .backends.base import AOBasis
+from .backends.psi4_basis import BasisLike, as_ao_basis
 from .options import PROPSAPT_OPTIONS
 
 
 def evaluate_basis_functions(
     points: np.ndarray,
-    basisset: psi4.core.BasisSet,
+    basisset: BasisLike,
     chunk_size: int | None = None,
 ) -> np.ndarray:
     """
@@ -41,30 +43,31 @@ def evaluate_basis_functions(
 
     Args:
         points (np.ndarray): Points in bohr, shape (..., 3).
-        basisset (psi4.core.BasisSet): Basis set to evaluate.
+        basisset (AOBasis | psi4.core.BasisSet): Basis set to evaluate.
         chunk_size (int | None, optional): Number of points evaluated at once.
             Defaults to the `point_eval_chunk_size` option.
 
     Returns:
-        np.ndarray: Basis function values, shape (..., nbf), in Psi4 AO order.
+        np.ndarray: Basis function values, shape (..., nbf), in the AO order of the
+            basis set.
     """
 
-    _check_basisset(basisset)
+    basis = as_ao_basis(basisset)
     points = _prepare_points(points)
     chunk_size = _get_chunk_size(chunk_size)
 
     flat_points = points.reshape(-1, 3)
-    phi = np.empty((len(flat_points), basisset.nbf()))
-    for chunk, phi_chunk in _iter_phi_chunks(flat_points, basisset, chunk_size):
+    phi = np.empty((len(flat_points), basis.nbf))
+    for chunk, phi_chunk in _iter_phi_chunks(flat_points, basis, chunk_size):
         phi[chunk] = phi_chunk
 
-    return phi.reshape(points.shape[:-1] + (basisset.nbf(),))
+    return phi.reshape(points.shape[:-1] + (basis.nbf,))
 
 
 def evaluate_density(
     dm: np.ndarray | Sequence[np.ndarray],
     points: np.ndarray,
-    basisset: psi4.core.BasisSet,
+    basisset: BasisLike,
     chunk_size: int | None = None,
 ) -> np.ndarray:
     """
@@ -77,7 +80,7 @@ def evaluate_density(
         dm (np.ndarray | Sequence[np.ndarray]): AO density matrix, shape (nbf, nbf),
             or several of them, as a sequence or an array of shape (M, nbf, nbf).
         points (np.ndarray): Points in bohr, shape (..., 3).
-        basisset (psi4.core.BasisSet): Basis set of `dm`.
+        basisset (AOBasis | psi4.core.BasisSet): Basis set of `dm`.
         chunk_size (int | None, optional): Number of points evaluated at once.
             Defaults to the `point_eval_chunk_size` option.
 
@@ -86,13 +89,13 @@ def evaluate_density(
             and (M, ...) for several.
     """
 
-    _check_basisset(basisset)
-    dm_stack, single = _stack_matrices(dm, basisset.nbf())
+    basis = as_ao_basis(basisset)
+    dm_stack, single = _stack_matrices(dm, basis.nbf)
     points = _prepare_points(points)
     chunk_size = _get_chunk_size(chunk_size)
 
     densities, _ = _evaluate_on_points(
-        points.reshape(-1, 3), basisset, chunk_size, density_stack=dm_stack
+        points.reshape(-1, 3), basis, chunk_size, density_stack=dm_stack
     )
 
     return _shape_output(densities, single, points.shape[:-1])
@@ -101,7 +104,7 @@ def evaluate_density(
 def evaluate_orbital(
     coeffs: np.ndarray,
     points: np.ndarray,
-    basisset: psi4.core.BasisSet,
+    basisset: BasisLike,
     chunk_size: int | None = None,
 ) -> np.ndarray:
     """
@@ -115,7 +118,7 @@ def evaluate_orbital(
         coeffs (np.ndarray): MO coefficients, shape (nbf,) for one orbital
             or (nbf, k) for k orbitals.
         points (np.ndarray): Points in bohr, shape (..., 3).
-        basisset (psi4.core.BasisSet): Basis set of `coeffs`.
+        basisset (AOBasis | psi4.core.BasisSet): Basis set of `coeffs`.
         chunk_size (int | None, optional): Number of points evaluated at once.
             Defaults to the `point_eval_chunk_size` option.
 
@@ -124,13 +127,13 @@ def evaluate_orbital(
             and (k, ...) for `coeffs` of shape (nbf, k).
     """
 
-    _check_basisset(basisset)
-    orbital_columns, single = _stack_orbitals(coeffs, basisset.nbf())
+    basis = as_ao_basis(basisset)
+    orbital_columns, single = _stack_orbitals(coeffs, basis.nbf)
     points = _prepare_points(points)
     chunk_size = _get_chunk_size(chunk_size)
 
     _, orbitals = _evaluate_on_points(
-        points.reshape(-1, 3), basisset, chunk_size, orbital_columns=orbital_columns
+        points.reshape(-1, 3), basis, chunk_size, orbital_columns=orbital_columns
     )
 
     return _shape_output(orbitals, single, points.shape[:-1])
@@ -139,7 +142,7 @@ def evaluate_orbital(
 def evaluate_esp(
     dm: np.ndarray | Sequence[np.ndarray],
     points: np.ndarray,
-    basisset: psi4.core.BasisSet,
+    basisset: BasisLike,
     nuclei: bool = False,
 ) -> np.ndarray:
     """
@@ -152,8 +155,8 @@ def evaluate_esp(
         dm (np.ndarray | Sequence[np.ndarray]): AO density matrix, shape (nbf, nbf),
             or several of them, as a sequence or an array of shape (M, nbf, nbf).
         points (np.ndarray): Points in bohr, shape (..., 3).
-        basisset (psi4.core.BasisSet): Basis set of `dm`.
-        nuclei (bool, optional): Add the potential of the nuclei of `basisset.molecule()`,
+        basisset (AOBasis | psi4.core.BasisSet): Basis set of `dm`.
+        nuclei (bool, optional): Add the potential of the nuclei of the basis set's atoms,
             use it for total (not interaction-induced) densities. Ghost atoms carry no
             charge, and a nucleus lying exactly on a point is skipped at that point.
             Defaults to False.
@@ -163,26 +166,16 @@ def evaluate_esp(
             and (M, ...) for several.
     """
 
-    _check_basisset(basisset)
-    dm_stack, single = _stack_matrices(dm, basisset.nbf())
+    basis = as_ao_basis(basisset)
+    dm_stack, single = _stack_matrices(dm, basis.nbf)
     points = _prepare_points(points)
 
     flat_points = points.reshape(-1, 3)
-    mints = psi4.core.MintsHelper(basisset)
-    esp = _electronic_esp(flat_points, mints, dm_stack)
+    esp = basis.potential(dm_stack, flat_points)
     if nuclei:
-        esp += _nuclear_potential(flat_points, basisset.molecule())
+        esp += _nuclear_potential(flat_points, basis.coordinates, basis.charges)
 
     return _shape_output(esp, single, points.shape[:-1])
-
-
-def _check_basisset(basisset):
-    """Raises `TypeError` if `basisset` is not a Psi4 basis set."""
-
-    if not isinstance(basisset, psi4.core.BasisSet):
-        raise TypeError(
-            f"`basisset` should be of type `psi4.core.BasisSet` was `{type(basisset)}`!"
-        )
 
 
 def _prepare_points(points) -> np.ndarray:
@@ -221,7 +214,8 @@ def _stack_matrices(dm, nbf: int) -> tuple[np.ndarray, bool]:
         tuple[np.ndarray, bool]: The stack, and whether a single matrix was given.
     """
 
-    if isinstance(dm, (np.ndarray, psi4.core.Matrix)):
+    # a Psi4 `Matrix` is an array too, through its array interface
+    if hasattr(dm, "__array_interface__"):
         stack = np.asarray(dm, dtype=float)
         single = stack.ndim == 2
         if single:
@@ -279,14 +273,14 @@ def _shape_output(values: np.ndarray, single: bool, points_shape: tuple) -> np.n
 
 
 def _iter_phi_chunks(
-    points: np.ndarray, basisset: psi4.core.BasisSet, chunk_size: int
+    points: np.ndarray, basis: AOBasis, chunk_size: int
 ) -> Iterator[tuple[slice, np.ndarray]]:
     """
     Yields basis function values for consecutive chunks of `points`.
 
     Args:
         points (np.ndarray): Points in bohr, shape (n, 3).
-        basisset (psi4.core.BasisSet): Basis set to evaluate.
+        basis (AOBasis): Basis set to evaluate.
         chunk_size (int): Number of points per chunk.
 
     Yields:
@@ -294,43 +288,15 @@ def _iter_phi_chunks(
             values there, shape (n_chunk, nbf).
     """
 
-    n_points = len(points)
-    if n_points == 0:
-        return
-
-    nbf = basisset.nbf()
-    # delta = 0 switches the screening off, any positive cutoff zeroes distant functions
-    extents = psi4.core.BasisExtents(basisset, 0.0)
-    functions = psi4.core.BasisFunctions(basisset, min(chunk_size, n_points), nbf)
-
-    for start in range(0, n_points, chunk_size):
+    for start in range(0, len(points), chunk_size):
         chunk_points = points[start : start + chunk_size]
-        n_chunk = len(chunk_points)
 
-        block = psi4.core.BlockOPoints(
-            psi4.core.Vector.from_array(np.ascontiguousarray(chunk_points[:, 0])),
-            psi4.core.Vector.from_array(np.ascontiguousarray(chunk_points[:, 1])),
-            psi4.core.Vector.from_array(np.ascontiguousarray(chunk_points[:, 2])),
-            psi4.core.Vector.from_array(
-                np.zeros(n_chunk)
-            ),  # quadrature weights, unused
-            extents,
-        )
-        functions.compute_functions(block)
-
-        # values come for the block's local functions, scatter them into Psi4 AO order
-        local_to_global = np.asarray(block.functions_local_to_global(), dtype=int)
-        phi = np.zeros((n_chunk, nbf))
-        phi[:, local_to_global] = np.asarray(functions.basis_values()["PHI"])[
-            :n_chunk, : local_to_global.size
-        ]
-
-        yield slice(start, start + n_chunk), phi
+        yield slice(start, start + len(chunk_points)), basis.values(chunk_points)
 
 
 def _evaluate_on_points(
     points: np.ndarray,
-    basisset: psi4.core.BasisSet,
+    basis: AOBasis,
     chunk_size: int,
     density_stack: np.ndarray | None = None,
     orbital_columns: np.ndarray | None = None,
@@ -342,7 +308,7 @@ def _evaluate_on_points(
 
     Args:
         points (np.ndarray): Points in bohr, shape (n, 3).
-        basisset (psi4.core.BasisSet): Basis set of the matrices.
+        basis (AOBasis): Basis set of the matrices.
         chunk_size (int): Number of points evaluated at once.
         density_stack (np.ndarray | None, optional): AO density matrices,
             shape (M, nbf, nbf). Defaults to None.
@@ -370,7 +336,7 @@ def _evaluate_on_points(
     t_phi = 0.0
     t_contract = 0.0
     _t0 = time()
-    for chunk, phi in _iter_phi_chunks(points, basisset, chunk_size):
+    for chunk, phi in _iter_phi_chunks(points, basis, chunk_size):
         _t1 = time()
         t_phi += _t1 - _t0
 
@@ -392,58 +358,26 @@ def _evaluate_on_points(
     return densities, orbitals
 
 
-def _electronic_esp(
-    points: np.ndarray, mints: psi4.core.MintsHelper, dm_stack: np.ndarray
+def _nuclear_potential(
+    points: np.ndarray, coordinates: np.ndarray, charges: np.ndarray
 ) -> np.ndarray:
     """
-    Electrostatic potential of the electrons of each AO density matrix at `points`.
+    Electrostatic potential of nuclei at `points`, sum_A Z_A / |r - R_A|. A nucleus lying
+    exactly on a point is skipped at that point.
 
     Args:
         points (np.ndarray): Points in bohr, shape (n, 3).
-        mints (psi4.core.MintsHelper): Integral helper built on the matrices' basis set.
-        dm_stack (np.ndarray): AO density matrices, shape (M, nbf, nbf).
-
-    Returns:
-        np.ndarray: Potential, shape (M, n).
-    """
-
-    esp = np.zeros((len(dm_stack), len(points)))
-    if len(points) == 0:
-        return esp
-
-    psi4_points = psi4.core.Matrix.from_array(np.ascontiguousarray(points))
-    # unit probe charge at every point, Psi4 returns the electronic potential only
-    probe_charges = psi4.core.Vector.from_array(np.ones(len(points)))
-
-    for m_idx, dm in enumerate(dm_stack):
-        esp[m_idx] = np.asarray(
-            mints.electrostatic_potential_value(
-                probe_charges, psi4_points, psi4.core.Matrix.from_array(dm)
-            )
-        )
-
-    return esp
-
-
-def _nuclear_potential(points: np.ndarray, molecule: psi4.core.Molecule) -> np.ndarray:
-    """
-    Electrostatic potential of the nuclei of `molecule` at `points`,
-    sum_A Z_A / |r - R_A|. A nucleus lying exactly on a point is skipped at that point.
-
-    Args:
-        points (np.ndarray): Points in bohr, shape (n, 3).
-        molecule (psi4.core.Molecule): Molecule with the nuclei, ghost atoms have no charge.
+        coordinates (np.ndarray): Coordinates of the atoms in bohr, shape (natom, 3).
+        charges (np.ndarray): Charges of the nuclei, shape (natom,), 0 for ghost atoms.
 
     Returns:
         np.ndarray: Potential, shape (n,).
     """
 
-    nuclei = np.asarray(molecule.geometry())  # in bohr
     potential = np.zeros(len(points))
 
     # one nucleus at a time keeps the memory at the number of points
-    for atom_idx, nucleus in enumerate(nuclei):
-        charge = molecule.Z(atom_idx)
+    for nucleus, charge in zip(coordinates, charges):
         if charge == 0.0:
             continue
 
