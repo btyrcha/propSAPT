@@ -9,8 +9,8 @@ import prop_sapt
 ABSOLUTE_IMPORT = re.compile(r"^\s*(?:from|import)\s+prop_sapt\b", re.MULTILINE)
 
 #: The modules that may import Psi4: its backend, and those not yet working through the
-#: backend contract (the analysis modules, bundles, runner, configuration and finite
-#: field). The SAPT core is not among them.
+#: backend contract (bundles, runner, configuration and finite field). The SAPT core and
+#: the analysis modules are not among them.
 PSI4_MODULES = {
     "artifacts.py",
     "backends/psi4_backend.py",
@@ -18,10 +18,8 @@ PSI4_MODULES = {
     "basis_fetch.py",
     "basis_overrides.py",
     "cli.py",
-    "cubes.py",
     "finite_field/core.py",
     "finite_field/utils.py",
-    "forces.py",
     "fragments.py",
     "molecule.py",
     "runner.py",
@@ -80,8 +78,8 @@ def _imports_psi4(path: Path) -> bool:
 
 def test_only_psi4_facing_modules_import_psi4():
     """The SAPT core (`helper_SAPT`, the contractions, the energy, property and density
-    drivers, CPSCF) does not import Psi4: its calculations reach Psi4 through the
-    backend, so another backend can take its place. The list of Psi4 modules is exact:
+    drivers, CPSCF) and the analysis modules do not import Psi4: their calculations
+    reach Psi4 through the backend, so another backend can take its place. The list of Psi4 modules is exact:
     it shrinks as modules move onto the backend contract.
 
     Only imports are checked. The density driver still uses Psi4 objects of the dimer

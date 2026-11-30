@@ -10,13 +10,17 @@ calc_force_nuc_nuc
     Purely nuclear-nuclear repulsion force on a given nucleus (no electron density needed).
 """
 
+import logging
 from typing import Sequence
 import numpy as np
-import psi4
+
+from .backends.psi4_basis import AtomsLike, atoms_and_basis, atoms_of
+
+logger = logging.getLogger(__name__)
 
 
 def calc_force_at_nuc(
-    mol: psi4.core.Molecule,
+    mol: AtomsLike,
     rho: np.ndarray | Sequence[np.ndarray],
     atidx: int,
     add_nuclear: bool = True,
@@ -32,18 +36,20 @@ def calc_force_at_nuc(
     provided, the electric field integrals are computed only once and reused for all matrices.
 
     Args:
-        mol (psi4.core.Molecule): Psi4 molecule defining the geometry and nuclear charges.
+        mol (AOBasis | psi4.core.Molecule): The atoms, with their nuclear charges, as a
+            Psi4 molecule or an AO basis on them, such as `Dimer.basis`.
         rho (np.ndarray | Sequence[np.ndarray]): One-particle density matrix in the AO basis,
             shape (nbf, nbf), or a sequence of such matrices.
         atidx (int): Zero-based index of the nucleus on which the force is computed.
         add_nuclear (bool, optional): If True, adds the nuclear-nuclear repulsion force.
             Set to False to obtain the electronic contribution only. Defaults to True.
-        **kwargs: Accepts `basisset` (psi4.core.BasisSet) to reuse a pre-built basis set
-            instead of constructing one from the molecule.
+        **kwargs: `basisset` (AOBasis | psi4.core.BasisSet) is the basis set of `rho`.
+            Without it, that is `mol` if it is an AO basis; for a Psi4 molecule one is
+            built from the current `BASIS` option.
 
     Raises:
         ValueError: If `rho` is an empty sequence.
-        TypeError: If `mol` is not a psi4.core.Molecule.
+        TypeError: If `mol` or `basisset` is of another type.
 
     Returns:
         np.ndarray | list[np.ndarray]: Force vector of shape (3,) in atomic units (Hartree/Bohr)
@@ -64,32 +70,20 @@ def calc_force_at_nuc(
             "`rho` must be either np.ndarray or Iterable of nonzero length."
         )
 
-    # check mol and get the basisset
-    if isinstance(mol, psi4.core.Molecule):
-        if kwargs.get("basisset", None) is not None and isinstance(
-            kwargs["basisset"], psi4.core.BasisSet
-        ):
-            basisset = kwargs["basisset"]
-        else:
-            basisset = psi4.core.Wavefunction.build(mol).basisset()
-
-    else:
-        raise TypeError(
-            f"`mol` should be of type `psi4.core.Molecule` was `{type(mol)}`!"
-        )
-
-    # get molecular geometry and atomic numbers
-    geom, _, _, elez, _ = mol.to_arrays()
+    # get the atoms and the basis set
+    geom, charges, basis = atoms_and_basis(mol, kwargs.get("basisset"))
+    logger.info(f"Basis set: {basis.nbf} functions, {len(charges)} atoms")
 
     # prepare electric field operator integrals
-    basisset.print_out()
-    mints = psi4.core.MintsHelper(basisset)
-    field_ints = [ints.to_array() for ints in mints.electric_field(geom[atidx])]
+    field_ints = basis.field_integrals(geom[atidx])
 
     # calculate force
     forces_list = [
         np.array(
-            [elez[atidx] * np.einsum("ij,ji", rho_idx, field_ints[i]) for i in range(3)]
+            [
+                charges[atidx] * np.einsum("ij,ji", rho_idx, field_ints[i])
+                for i in range(3)
+            ]
         )
         for rho_idx in rho
     ]
@@ -106,24 +100,28 @@ def calc_force_at_nuc(
     return forces_list
 
 
-def calc_force_nuc_nuc(mol: psi4.core.Molecule, atidx: int) -> np.ndarray:
+def calc_force_nuc_nuc(mol: AtomsLike, atidx: int) -> np.ndarray:
     """Computes the nuclear-nuclear repulsion force on nucleus `atidx` from all other nuclei.
 
     Uses Coulomb's law: ``F_a = sum_{b != a} Z_a * Z_b * (R_a - R_b) / |R_a - R_b|^3``.
 
     Args:
-        mol (psi4.core.Molecule): Psi4 molecule defining the geometry and nuclear charges.
+        mol (AOBasis | psi4.core.Molecule): The atoms, with their nuclear charges, as a
+            Psi4 molecule or an AO basis on them, such as `Dimer.basis`.
         atidx (int): Zero-based index of the nucleus on which the force is computed.
+
+    Raises:
+        TypeError: If `mol` is of another type.
 
     Returns:
         np.ndarray: Nuclear-nuclear force vector of shape (3,) in atomic units (Hartree/Bohr).
     """
 
-    geom, _, _, elez, _ = mol.to_arrays()
+    geom, charges = atoms_of(mol)
 
-    Z_a = elez[atidx]
+    Z_a = charges[atidx]
     force = np.array([0.0, 0.0, 0.0])
-    for i, Z_b in enumerate(elez):
+    for i, Z_b in enumerate(charges):
 
         if i == atidx:
             continue

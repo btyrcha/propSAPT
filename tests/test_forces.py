@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 import psi4
 
+from prop_sapt.backends.psi4_basis import Psi4Basis
 from prop_sapt.forces import calc_force_nuc_nuc, calc_force_at_nuc
 
 
@@ -110,3 +111,30 @@ def test_nuc_nuc_h2o_newton(water):
     """Test 4: sum of nuc-nuc forces over all atoms is zero for H2O."""
     forces = np.array([calc_force_nuc_nuc(water, i) for i in range(water.natom())])
     assert np.allclose(forces.sum(axis=0), 0.0, atol=1e-12)
+
+
+def test_force_of_an_ao_basis(h2, h2_wfn):
+    """An AO basis is the atoms and the basis set, as the Psi4 molecule and basis set."""
+    rho = h2_wfn.Da().to_array()
+    basis = Psi4Basis(h2_wfn.basisset())
+
+    np.testing.assert_array_equal(
+        calc_force_at_nuc(basis, rho, atidx=0),
+        calc_force_at_nuc(h2, rho, atidx=0, basisset=h2_wfn.basisset()),
+    )
+    np.testing.assert_array_equal(
+        calc_force_nuc_nuc(basis, atidx=1), calc_force_nuc_nuc(h2, atidx=1)
+    )
+
+
+def test_force_rejects_other_types(h2, h2_wfn):
+    """A `basisset` of another type raises: it is not replaced by the basis set of the
+    `BASIS` option, whose functions the density matrix is not in."""
+    rho = h2_wfn.Da().to_array()
+
+    with pytest.raises(TypeError, match="`basisset` should be of type"):
+        calc_force_at_nuc(h2, rho, atidx=0, basisset="aug-cc-pv5z")
+    with pytest.raises(TypeError, match="`mol` should be of type"):
+        calc_force_at_nuc("H2", rho, atidx=0)
+    with pytest.raises(TypeError, match="`mol` should be of type"):
+        calc_force_nuc_nuc("H2", atidx=0)

@@ -458,9 +458,10 @@ class Dimer(sinfinity):
         if kwargs.get("basisset") is None:
             kwargs["basisset"] = self.get_psi4_basisset()
 
-        return make_cube(
-            self.get_psi4_molecule(), matrix=matrix, obj_type=obj_type, **kwargs
-        )
+        with self.backend.timer():
+            return make_cube(
+                self.get_psi4_molecule(), matrix=matrix, obj_type=obj_type, **kwargs
+            )
 
     def evaluate_density(
         self,
