@@ -83,8 +83,8 @@ def test_only_psi4_facing_modules_import_psi4():
     it shrinks as modules move onto the backend contract.
 
     Only imports are checked. The density driver still uses Psi4 objects of the dimer
-    for some of its output: the cube files (`Dimer.make_cube`) and the monomer
-    wavefunctions of the deprecated ``matrix_format="npy"`` (`wfnA.to_file`)."""
+    for some of its output: the monomer wavefunctions of the deprecated
+    ``matrix_format="npy"`` (`wfnA.to_file`)."""
 
     root = Path(prop_sapt.__file__).parent
     importing = {

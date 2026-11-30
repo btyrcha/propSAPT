@@ -14,7 +14,7 @@ import psi4
 from .sinfinity import sinfinity
 from .cubes import Cube, make_cube
 from .evaluate import evaluate_density, evaluate_esp, evaluate_orbital
-from .backends.base import Backend
+from .backends.base import AOBasis, Backend
 from .backends.psi4_backend import Psi4Backend
 from .options import PROPSAPT_OPTIONS, check_cpscf_type, check_df_basis_cpscf
 from .partition import (
@@ -87,6 +87,8 @@ class Dimer(sinfinity):
     molecule), `wfnA` and `wfnB` (the monomer wavefunctions), `dimer_wfn`, `mints` and
     `jk`, and so are its settings: `jk_memory` and `memory` (of the J/K objects),
     `psi4_options` and `fitting_bases`.
+
+    `basis` is the dimer basis set as the analysis functions take it, of any backend.
 
     `Dimer.from_backend` makes a dimer of a backend calculation that has run already.
 
@@ -397,6 +399,19 @@ class Dimer(sinfinity):
 
         self.theta_amplitudes.clear()
 
+    @property
+    def basis(self) -> AOBasis:
+        """
+        The dimer basis set on the dimer's atoms, the one its density matrices are in,
+        for the functions of `prop_sapt.evaluate`, `prop_sapt.partition`,
+        `prop_sapt.cubes` and `prop_sapt.forces`.
+
+        Raises:
+            NotImplementedError: If the dimer's backend has none, see `Backend.basis`.
+        """
+
+        return self.backend.basis
+
     def get_psi4_molecule(self) -> psi4.core.Molecule:
         """
         Get 'psi4.core.Molecule' object of the dimer.
@@ -449,25 +464,20 @@ class Dimer(sinfinity):
                 either "density", "orbital", "esp" or a list with such strings.
                 Defaults to "density".
             **kwargs: Passed to `prop_sapt.cubes.make_cube`, e.g. `grid_step` or `esp_nuclei`.
-                `basisset` defaults to the dimer's basis set, see `get_psi4_basisset`.
+                `basisset` defaults to the dimer's basis set, `basis`.
 
         Returns:
             Cube | list[Cube]: Resulting cube(s).
         """
 
-        if kwargs.get("basisset") is None:
-            kwargs["basisset"] = self.get_psi4_basisset()
-
         with self.backend.timer():
-            return make_cube(
-                self.get_psi4_molecule(), matrix=matrix, obj_type=obj_type, **kwargs
-            )
+            return make_cube(self.basis, matrix=matrix, obj_type=obj_type, **kwargs)
 
     def evaluate_density(
         self,
         dm: np.ndarray | Sequence[np.ndarray],
         points: np.ndarray,
-        basisset: psi4.core.BasisSet | None = None,
+        basisset: AOBasis | psi4.core.BasisSet | None = None,
         chunk_size: int | None = None,
     ) -> np.ndarray:
         """
@@ -478,7 +488,7 @@ class Dimer(sinfinity):
             dm (np.ndarray | Sequence[np.ndarray]): AO density matrix, shape (nbf, nbf),
                 or several of them, as a sequence or an array of shape (M, nbf, nbf).
             points (np.ndarray): Points in bohr, shape (..., 3).
-            basisset (psi4.core.BasisSet | None, optional): Basis set of `dm`.
+            basisset (AOBasis | psi4.core.BasisSet | None, optional): Basis set of `dm`.
                 Defaults to the dimer basis set.
             chunk_size (int | None, optional): Number of points evaluated at once.
                 Defaults to the `point_eval_chunk_size` option.
@@ -489,7 +499,7 @@ class Dimer(sinfinity):
         """
 
         if basisset is None:
-            basisset = self.get_psi4_basisset()
+            basisset = self.basis
 
         return evaluate_density(dm, points, basisset, chunk_size=chunk_size)
 
@@ -497,7 +507,7 @@ class Dimer(sinfinity):
         self,
         coeffs: np.ndarray,
         points: np.ndarray,
-        basisset: psi4.core.BasisSet | None = None,
+        basisset: AOBasis | psi4.core.BasisSet | None = None,
         chunk_size: int | None = None,
     ) -> np.ndarray:
         """
@@ -508,8 +518,8 @@ class Dimer(sinfinity):
             coeffs (np.ndarray): MO coefficients, shape (nbf,) for one orbital
                 or (nbf, k) for k orbitals.
             points (np.ndarray): Points in bohr, shape (..., 3).
-            basisset (psi4.core.BasisSet | None, optional): Basis set of `coeffs`.
-                Defaults to the dimer basis set.
+            basisset (AOBasis | psi4.core.BasisSet | None, optional): Basis set of
+                `coeffs`. Defaults to the dimer basis set.
             chunk_size (int | None, optional): Number of points evaluated at once.
                 Defaults to the `point_eval_chunk_size` option.
 
@@ -519,7 +529,7 @@ class Dimer(sinfinity):
         """
 
         if basisset is None:
-            basisset = self.get_psi4_basisset()
+            basisset = self.basis
 
         return evaluate_orbital(coeffs, points, basisset, chunk_size=chunk_size)
 
@@ -528,7 +538,7 @@ class Dimer(sinfinity):
         dm: np.ndarray | Sequence[np.ndarray],
         points: np.ndarray,
         nuclei: bool = False,
-        basisset: psi4.core.BasisSet | None = None,
+        basisset: AOBasis | psi4.core.BasisSet | None = None,
     ) -> np.ndarray:
         """
         Evaluate the electrostatic potential of AO density matrix `dm` at `points`,
@@ -539,9 +549,9 @@ class Dimer(sinfinity):
                 or several of them, as a sequence or an array of shape (M, nbf, nbf).
             points (np.ndarray): Points in bohr, shape (..., 3).
             nuclei (bool, optional): Add the potential of the nuclei of the basis set's
-                molecule, use it for total (not interaction-induced) densities.
+                atoms, use it for total (not interaction-induced) densities.
                 Defaults to False.
-            basisset (psi4.core.BasisSet | None, optional): Basis set of `dm`.
+            basisset (AOBasis | psi4.core.BasisSet | None, optional): Basis set of `dm`.
                 Defaults to the dimer basis set.
 
         Returns:
@@ -550,7 +560,7 @@ class Dimer(sinfinity):
         """
 
         if basisset is None:
-            basisset = self.get_psi4_basisset()
+            basisset = self.basis
 
         return evaluate_esp(dm, points, basisset, nuclei=nuclei)
 
@@ -597,11 +607,11 @@ class Dimer(sinfinity):
                 f"Grid options {sorted(grid_kwargs)} cannot be used with a given `grid`!"
             )
 
-        basisset = self.get_psi4_basisset()
+        basis = self.basis
 
         if isinstance(weights, str):
             if grid is None:
-                grid = molecular_grid(basisset, **grid_kwargs)
+                grid = molecular_grid(basis, **grid_kwargs)
 
             if weights.lower() == "becke":
                 fragment_weights = becke_fragment_weights(
@@ -611,10 +621,10 @@ class Dimer(sinfinity):
                 fragment_weights = hirshfeld_fragment_weights(
                     grid.points,
                     {
-                        "A": 2 * np.asarray(self.wfnA.Da()),  # RHF spin
-                        "B": 2 * np.asarray(self.wfnB.Da()),
+                        "A": 2 * self.Co_A @ self.Co_A.T,  # RHF spin
+                        "B": 2 * self.Co_B @ self.Co_B.T,
                     },
-                    basisset,
+                    basis,
                     chunk_size=chunk_size,
                 )
             else:
@@ -633,7 +643,7 @@ class Dimer(sinfinity):
             grid.points,
             grid.weights,
             fragment_weights,
-            basisset,
+            basis,
             dipole=dipole,
             chunk_size=chunk_size,
             partition_of_unity=partition_of_unity,

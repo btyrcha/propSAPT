@@ -308,5 +308,16 @@ def test_basisset_is_the_dimers(prepare_dimer):
         assert prepare_dimer.get_psi4_basisset().nbf() == prepare_dimer.nbf
         wavefunction = prepare_dimer.get_psi4_wavefunction()
         assert wavefunction.basisset().nbf() == prepare_dimer.nbf
+        assert prepare_dimer.basis.nbf == prepare_dimer.nbf
     finally:
         saved_options.restore()
+
+
+def test_basis_is_the_backends(prepare_dimer):
+    """The basis the analysis methods use is the backend's, in the AO order of the
+    dimer's matrices."""
+
+    assert prepare_dimer.basis is prepare_dimer.backend.basis
+    np.testing.assert_allclose(
+        prepare_dimer.basis.overlap(), prepare_dimer.S, rtol=0, atol=1e-14
+    )
