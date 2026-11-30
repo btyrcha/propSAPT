@@ -23,6 +23,9 @@ requests of the private repository propSAPT was developed in before it was publi
   usually carry most of a change, in the spirit of NOCV.
 - `Dimer.from_backend`: a dimer of a backend calculation that has run already, such as a
   `Psi4Backend` built beforehand.
+- `Dimer.basis`: the dimer's basis set for the functions of `evaluate`, `partition`,
+  `cubes` and `forces`, which still take Psi4 basis sets. `make_cube`,
+  `calc_force_at_nuc` and `calc_force_nuc_nuc` take it in place of the Psi4 molecule.
 
 ### Changed
 
@@ -41,9 +44,15 @@ requests of the private repository propSAPT was developed in before it was publi
   `dimer.naux`, the number of functions of the SAPT fitting basis: `nao_aux` counted
   Cartesian functions even for a spherical basis. `changed_psi4_options` moved
   from `prop_sapt.utils` to `prop_sapt.backends.psi4_backend`.
+- `make_cube` and `calc_force_at_nuc` write one line on the basis set into the output, where
+  Psi4 printed it. Psi4's timings are around `Dimer.make_cube` and no longer come with
+  `prop_sapt.cubes.make_cube`.
 
 ### Fixed
 
+- `make_cube` and `calc_force_at_nuc` raise a `TypeError` for a `basisset` that is not a
+  basis set. They ignored it and used one built from the `BASIS` option, whose functions
+  the matrices may not be in.
 - The cube and `.npy` files of the `Ind` and `Disp` densities are now named
   `delta_dm_ind-total*` and `delta_dm_disp-total*`. Their old names differ from those of
   `ind` and `disp` only in case, so on a case-insensitive file system (macOS and Windows by
