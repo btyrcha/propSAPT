@@ -6,7 +6,9 @@ vectors. The replay backend does none of that. It replays the arrays of a record
 calculation, Psi4's here, and redoes only the operations, in NumPy from the recorded
 `Qpq`: the J/K builds and the orbital-Hessian products. A dimer on it
 (`Dimer.from_backend`) runs propSAPT on the contract alone, so code that still reaches
-into Psi4 fails, through the Psi4 attributes of the dimer or `no_psi4_calls`.
+into Psi4 fails, through the Psi4 attributes of the dimer or `no_psi4_calls`. It has no
+basis functions of its own: the analysis of AO matrices needs a `basis` given to it, such
+as the s-Gaussian one of `tests/s_gaussian_basis.py`.
 
 Its J/K and Hessian products are those of the fitted integrals that `Qpq` factors. They
 match Psi4's when Psi4 fits its own J/K in the same basis (`scf_type df` with
@@ -20,7 +22,7 @@ import numpy as np
 import psi4
 import pytest
 
-from prop_sapt.backends import Backend
+from prop_sapt.backends import AOBasis, Backend
 
 from .matched_integrals import df_jk
 
@@ -50,6 +52,8 @@ class ReplayBackend(Backend):
         dipole_integrals (Sequence[np.ndarray]): AO integrals of the electronic dipole
             operator, x, y and z.
         nuclear_dipole (np.ndarray): Dipole moment of the nuclei.
+        basis (AOBasis | None, optional): The dimer basis set, in the AO order of the
+            recorded arrays. Defaults to none.
     """
 
     def __init__(
@@ -62,6 +66,7 @@ class ReplayBackend(Backend):
         fragments,
         dipole_integrals,
         nuclear_dipole,
+        basis=None,
     ):
 
         super().__init__(
@@ -74,11 +79,13 @@ class ReplayBackend(Backend):
         )
         self._dipole_integrals = [np.array(component) for component in dipole_integrals]
         self._nuclear_dipole = np.array(nuclear_dipole)
+        self._basis = basis
 
     @classmethod
-    def record(cls, backend: Backend) -> "ReplayBackend":
+    def record(cls, backend: Backend, basis: AOBasis | None = None) -> "ReplayBackend":
         """
-        The replay of `backend`'s calculation, with copies of all its arrays.
+        The replay of `backend`'s calculation, with copies of all its arrays, and with
+        `basis` as its basis.
 
         Raises:
             ValueError: If the calculation is not RHF: the Hessian of RKS needs the
@@ -109,7 +116,12 @@ class ReplayBackend(Backend):
             fragments=backend.fragments,
             dipole_integrals=backend.dipole_integrals(),
             nuclear_dipole=backend.nuclear_dipole(),
+            basis=basis,
         )
+
+    @property
+    def basis(self):
+        return super().basis if self._basis is None else self._basis
 
     def compute_jk(self, lefts, rights):
         """J and K of each pair on the fitted integrals of `Qpq`."""
