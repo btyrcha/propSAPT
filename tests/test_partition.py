@@ -133,6 +133,26 @@ def test_molecular_grid(grid, basisset):
     assert np.all(grid.weights > 0.0)
 
 
+def test_ao_basis_matches_psi4_basisset(prepare_dimer, basisset):
+    """The AO basis of the dimer's backend is taken as its Psi4 basis set is, for the
+    grid and the operators."""
+
+    basis = prepare_dimer.backend.basis
+    sizes = {"radial_points": 20, "spherical_points": 110}
+
+    grids = [molecular_grid(b, **sizes) for b in (basis, basisset)]
+    for name in ("points", "weights", "atom_index"):
+        np.testing.assert_array_equal(*[getattr(grid, name) for grid in grids])
+
+    weights = becke_fragment_weights(grids[0], FRAGMENT_ATOMS)
+    operators = [
+        FragmentOperators.from_grid(grids[0].points, grids[0].weights, weights, b)
+        for b in (basis, basisset)
+    ]
+    np.testing.assert_array_equal(*[ops.overlap("A") for ops in operators])
+    np.testing.assert_array_equal(*[ops.ao_overlap for ops in operators])
+
+
 def test_molecular_grid_keeps_psi4_options(basisset):
     """The radial extent is set only while the grid is built."""
 

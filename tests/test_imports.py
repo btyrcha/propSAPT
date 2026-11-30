@@ -24,7 +24,6 @@ PSI4_MODULES = {
     "forces.py",
     "fragments.py",
     "molecule.py",
-    "partition.py",
     "runner.py",
     "trexio_export.py",
 }
