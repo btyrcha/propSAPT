@@ -5,6 +5,10 @@ the dimer-centred basis set (DCBS) and the integrals of the dimer, as NumPy arra
 the operations propSAPT calls while it calculates. `helper_SAPT` reads only these, so
 the SAPT contractions work with any code that supplies them.
 
+The analysis of AO matrices (`prop_sapt.evaluate`, `prop_sapt.partition`,
+`prop_sapt.cubes`, `prop_sapt.forces`) needs no calculation, only a basis set on its
+atoms: an `AOBasis`, which a backend gives as its `basis`.
+
 Conventions every backend follows, where the arrays enter or leave propSAPT:
 
 - AO arrays are in the dimer basis set, monomer ghosts and extra fragments included,
@@ -106,6 +110,108 @@ class MonomerReference:
         return self.C.shape[1]
 
 
+class AOBasis(ABC):
+    """
+    The AOs of a quantum-chemistry code on their atoms, with the values and integrals
+    propSAPT needs to analyse AO matrices.
+
+    The AOs are in the code's own order, the one of the matrices its backend hands out
+    (`Backend.S`, the MO coefficients, the density matrices of `calc_densities`).
+    Matrices of one code with the basis of another give wrong numbers without an error
+    whenever the sizes match.
+    """
+
+    @property
+    @abstractmethod
+    def nbf(self) -> int:
+        """Number of basis functions."""
+
+    @property
+    @abstractmethod
+    def coordinates(self) -> np.ndarray:
+        """Coordinates of the atoms in bohr, (natom, 3), ghost atoms included."""
+
+    @property
+    @abstractmethod
+    def charges(self) -> np.ndarray:
+        """Nuclear charges of the atoms, (natom,), 0 for ghost atoms."""
+
+    @abstractmethod
+    def values(self, points: np.ndarray) -> np.ndarray:
+        """
+        Values of the AOs at points, all computed at once: propSAPT passes large sets of
+        points in blocks. No distant AO is screened out.
+
+        Args:
+            points (np.ndarray): Points in bohr, (n, 3).
+
+        Returns:
+            np.ndarray: The values, (n, nbf).
+        """
+
+    @abstractmethod
+    def overlap(self) -> np.ndarray:
+        """
+        Overlap matrix of the AOs.
+
+        Returns:
+            np.ndarray: The matrix, (nbf, nbf).
+        """
+
+    @abstractmethod
+    def potential(self, dms: np.ndarray, points: np.ndarray) -> np.ndarray:
+        """
+        Electrostatic potential of the electrons of AO density matrices at points, from
+        analytic integrals: ``-sum_mn D_mn <m| 1/|r - R| |n>``, negative for a positive
+        density. The nuclei are not included, nor any spin factor.
+
+        Args:
+            dms (np.ndarray): AO density matrices, (M, nbf, nbf).
+            points (np.ndarray): Points R in bohr, (n, 3).
+
+        Returns:
+            np.ndarray: The potential, (M, n).
+        """
+
+    @abstractmethod
+    def field_integrals(self, origin: np.ndarray) -> list[np.ndarray]:
+        """
+        Integrals of the electric field operator, ``<m| (r - R)/|r - R|^3 |n>``.
+
+        Args:
+            origin (np.ndarray): The point R in bohr, (3,).
+
+        Returns:
+            list[np.ndarray]: The x, y and z components, (nbf, nbf) each.
+        """
+
+    def molecular_grid(
+        self,
+        radial_points: int,
+        spherical_points: int,
+        nuclear_scheme: str,
+        bs_radius_alpha: float,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """
+        The code's molecular quadrature grid around the atoms, ghost atoms included: an
+        unpruned Treutler radial grid times a Lebedev spherical grid at every atom, with
+        space divided between the atoms. The arguments are those of
+        `prop_sapt.partition.molecular_grid`, checked and with their defaults filled in.
+
+        Returns:
+            tuple[np.ndarray, np.ndarray, np.ndarray]: Points in bohr, (n, 3), weights,
+                (n,), and the index of the atom each point belongs to, (n,).
+
+        Raises:
+            NotImplementedError: If the code has no such grid, as by default.
+        """
+
+        raise NotImplementedError(
+            f"{type(self).__name__} has no molecular quadrature grid; "
+            "give the points and weights of another grid."
+        )
+
+
 class Backend(ABC):
     """
     A reference calculation of a dimer by a quantum-chemistry code, with the operations
@@ -190,6 +296,17 @@ class Backend(ABC):
     def nbf(self) -> int:
         """Number of basis functions of the dimer basis set."""
         return self.S.shape[0]
+
+    @property
+    def basis(self) -> AOBasis:
+        """The dimer basis set on the dimer's atoms, in the AO order of `S`, to analyse
+        AO matrices with. Not needed for energies, properties and density matrices;
+        raises `NotImplementedError` if the backend has none, as by default."""
+
+        raise NotImplementedError(
+            f"{type(self).__name__} has no `basis`, which the analysis of AO matrices "
+            "(cubes, values at points, fragment operators) needs."
+        )
 
     @abstractmethod
     def compute_jk(

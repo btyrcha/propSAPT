@@ -14,6 +14,7 @@ ABSOLUTE_IMPORT = re.compile(r"^\s*(?:from|import)\s+prop_sapt\b", re.MULTILINE)
 PSI4_MODULES = {
     "artifacts.py",
     "backends/psi4_backend.py",
+    "backends/psi4_basis.py",
     "basis_fetch.py",
     "basis_overrides.py",
     "checks.py",

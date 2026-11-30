@@ -15,7 +15,7 @@ import logging
 import time
 from collections.abc import Sequence
 from contextlib import contextmanager
-from functools import wraps
+from functools import cached_property, wraps
 from typing import Iterator, Literal, overload
 
 import numpy as np
@@ -25,6 +25,7 @@ from psi4.driver.p4util import message_box, OptionsState, OptionsStateCM
 
 from ..fragments import DimerFragments
 from .base import MONOMERS, Backend, MonomerReference, check_reference
+from .psi4_basis import Psi4Basis
 
 logger = logging.getLogger(__name__)
 
@@ -350,6 +351,12 @@ class Psi4Backend(Backend):
         """The dimer basis set, the one the backend was built with."""
 
         return self.dimer_wfn.basisset()
+
+    @cached_property
+    def basis(self) -> Psi4Basis:
+        """The dimer basis set to analyse AO matrices with, see `Backend.basis`."""
+
+        return Psi4Basis(self.basisset)
 
     def compute_jk(
         self, lefts: Sequence[np.ndarray], rights: Sequence[np.ndarray]
