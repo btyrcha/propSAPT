@@ -21,6 +21,8 @@ requests of the private repository propSAPT was developed in before it was publi
   [usage guide](https://btyrcha.github.io/propSAPT/usage.html#viewing-density-changes-in-viamd).
 - `density_natural_orbitals`: the natural orbitals of the density changes, a few of which
   usually carry most of a change, in the spirit of NOCV.
+- `Dimer.from_backend`: a dimer of a backend calculation that has run already, such as a
+  `Psi4Backend` built beforehand.
 
 ### Changed
 

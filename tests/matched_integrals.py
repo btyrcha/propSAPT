@@ -46,6 +46,22 @@ DESCRIPTIONS = {
 _HELPER_MODULE = "prop_sapt.helper_SAPT_DF"
 
 
+def df_jk(Qpq, Cl, Cr):
+    """J and K of the generalized density ``D = Cl Cr^T`` on the fitted integrals
+    ``(mn|ls) = sum_Q Q_mn Q_ls``: ``J_mn = (mn|ls) D_ls`` and ``K_mn = (ml|ns) D_ls``.
+    """
+
+    density = Cl @ Cr.T
+    gamma = np.tensordot(Qpq, density, axes=([1, 2], [0, 1]))
+    J = np.tensordot(gamma, Qpq, axes=(0, 0))
+
+    QCl = Qpq @ Cl
+    QCr = Qpq @ Cr
+    K = np.tensordot(QCl, QCr, axes=([0, 2], [0, 2]))
+
+    return J, K
+
+
 def df_compute_jk(self, Cleft, Cright, tensor=None):
     """``helper_SAPT.compute_jk`` evaluated on the ``DF_BASIS_SAPT`` tensors.
 
@@ -87,13 +103,9 @@ def df_compute_jk(self, Cleft, Cright, tensor=None):
             else:
                 Cr = Cr @ fold.T
 
-        density = Cl @ Cr.T
-        gamma = np.tensordot(Qpq, density, axes=([1, 2], [0, 1]))
-        J_list.append(np.tensordot(gamma, Qpq, axes=(0, 0)))
-
-        QCl = Qpq @ Cl
-        QCr = Qpq @ Cr
-        K_list.append(np.tensordot(QCl, QCr, axes=([0, 2], [0, 2])))
+        J, K = df_jk(Qpq, Cl, Cr)
+        J_list.append(J)
+        K_list.append(K)
 
     if single:
         return J_list[0], K_list[0]

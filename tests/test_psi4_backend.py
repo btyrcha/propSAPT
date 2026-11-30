@@ -175,6 +175,39 @@ def test_helper_from_the_backend_alone(prepare_dimer):
     assert rebuilt.nuc_rep == mol.nuc_rep
 
 
+def test_dimer_from_the_backend(prepare_dimer, monkeypatch):
+    """`Dimer.from_backend` makes a dimer of the backend without running an SCF, with
+    the dimer's arrays and induction amplitudes."""
+
+    mol = prepare_dimer
+
+    def no_scf(*args, **kwargs):
+        raise AssertionError("`Dimer.from_backend` ran an SCF")
+
+    monkeypatch.setattr(psi4, "energy", no_scf)
+    rebuilt = Dimer.from_backend(mol.backend)
+
+    assert isinstance(rebuilt, Dimer)
+    assert rebuilt.backend is mol.backend
+    assert rebuilt.geometry is None
+    for name in ["J_A", "K_B", "omegaA_bs", "omega_exchB_ar", "Qar", "t_rsab"]:
+        np.testing.assert_allclose(
+            getattr(rebuilt, name), getattr(mol, name), rtol=0, atol=1e-12
+        )
+    assert rebuilt.nuc_rep == mol.nuc_rep
+    np.testing.assert_allclose(
+        rebuilt.get_cpscf_ra(), mol.get_cpscf_ra(), rtol=0, atol=1e-10
+    )
+
+
+def test_dimer_from_something_else():
+    with pytest.raises(
+        TypeError,
+        match="should be a `prop_sapt.backends.Backend`, not a SimpleNamespace",
+    ):
+        Dimer.from_backend(SimpleNamespace())
+
+
 def test_compute_jk_of_the_occupied_orbitals(prepare_dimer):
     mol = prepare_dimer
 
