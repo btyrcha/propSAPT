@@ -5,13 +5,8 @@ import psi4
 import pytest
 
 from prop_sapt.backends import AOBasis
-from prop_sapt.backends.psi4_basis import (
-    Psi4Basis,
-    as_ao_basis,
-    atoms_and_basis,
-    atoms_of,
-    molecule_arrays,
-)
+from prop_sapt.backends.ao_basis import as_ao_basis, atoms_and_basis, atoms_of
+from prop_sapt.backends.psi4_basis import Psi4Basis, molecule_arrays
 
 HE_POSITION = np.array([-2.5, 0.0, 0.0])  # bohr, as in `prepare_dimer`
 

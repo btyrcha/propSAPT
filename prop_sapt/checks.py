@@ -35,7 +35,7 @@ import warnings
 from collections.abc import Mapping
 import numpy as np
 
-from .backends.psi4_basis import BasisLike, as_ao_basis
+from .backends.ao_basis import BasisLike, as_ao_basis
 from .evaluate import _get_chunk_size, _iter_phi_chunks, _prepare_points
 from .options import PROPSAPT_OPTIONS
 

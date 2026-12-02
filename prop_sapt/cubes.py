@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from typing import Sequence
 import numpy as np
 
-from .backends.psi4_basis import AtomsLike, atoms_and_basis
+from .backends.ao_basis import AtomsLike, atoms_and_basis
 from .options import PROPSAPT_OPTIONS
 from .evaluate import (
     _evaluate_on_points,

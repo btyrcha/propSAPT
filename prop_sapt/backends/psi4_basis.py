@@ -2,7 +2,7 @@
 
 The functions of `prop_sapt.evaluate`, `prop_sapt.partition`, `prop_sapt.cubes` and
 `prop_sapt.forces` work from a `prop_sapt.backends.AOBasis`. They take a Psi4 basis set
-as well: `as_ao_basis` makes a `Psi4Basis` of it.
+as well: `prop_sapt.backends.ao_basis.as_ao_basis` makes a `Psi4Basis` of it.
 """
 
 import numpy as np
@@ -10,11 +10,6 @@ import psi4
 from psi4.driver.p4util import OptionsState
 
 from .base import AOBasis
-
-#: The basis set an analysis function takes, see `as_ao_basis`.
-BasisLike = AOBasis | psi4.core.BasisSet
-#: The atoms an analysis function takes, see `atoms_of`.
-AtomsLike = AOBasis | psi4.core.Molecule
 
 
 class Psi4Basis(AOBasis):
@@ -212,79 +207,7 @@ def molecule_arrays(molecule: psi4.core.Molecule) -> tuple[np.ndarray, np.ndarra
     return coordinates, charges
 
 
-def as_ao_basis(basisset: BasisLike) -> AOBasis:
-    """
-    The AO basis of an analysis function's `basisset` argument: an `AOBasis` as it is, a
-    Psi4 basis set as a `Psi4Basis`.
+def option_basis(molecule: psi4.core.Molecule) -> Psi4Basis:
+    """The basis set of the current `BASIS` option, built for a Psi4 molecule."""
 
-    Raises:
-        TypeError: If `basisset` is neither.
-    """
-
-    # first, so that no Psi4 is needed for another code's basis
-    if isinstance(basisset, AOBasis):
-        return basisset
-
-    if isinstance(basisset, psi4.core.BasisSet):
-        return Psi4Basis(basisset)
-
-    raise TypeError(
-        "`basisset` should be of type `psi4.core.BasisSet` or "
-        f"`prop_sapt.backends.AOBasis` was `{type(basisset)}`!"
-    )
-
-
-def atoms_of(mol: AtomsLike) -> tuple[np.ndarray, np.ndarray]:
-    """
-    The atoms of an analysis function's `mol` argument: a Psi4 molecule, whose geometry
-    is updated first (`Molecule.update_geometry`), or an AO basis.
-
-    Raises:
-        TypeError: If `mol` is neither.
-
-    Returns:
-        tuple[np.ndarray, np.ndarray]: Coordinates in bohr, (natom, 3), and charges,
-            (natom,), 0 for ghost atoms.
-    """
-
-    # first, so that no Psi4 is needed for another code's basis
-    if isinstance(mol, AOBasis):
-        return mol.coordinates, mol.charges
-
-    if isinstance(mol, psi4.core.Molecule):
-        mol.update_geometry()
-        return molecule_arrays(mol)
-
-    raise TypeError(
-        "`mol` should be of type `psi4.core.Molecule` or "
-        f"`prop_sapt.backends.AOBasis` was `{type(mol)}`!"
-    )
-
-
-def atoms_and_basis(
-    mol: AtomsLike, basisset: BasisLike | None
-) -> tuple[np.ndarray, np.ndarray, AOBasis]:
-    """
-    The atoms and the AO basis of an analysis function's `mol` and `basisset` arguments.
-
-    Args:
-        mol (AOBasis | psi4.core.Molecule): The atoms, see `atoms_of`.
-        basisset (AOBasis | psi4.core.BasisSet | None): The basis set. None is `mol`
-            itself if that is an AO basis, and otherwise the basis set of the current
-            `BASIS` option, built for the molecule.
-
-    Raises:
-        TypeError: If `mol` or `basisset` is of another type.
-
-    Returns:
-        tuple[np.ndarray, np.ndarray, AOBasis]: Coordinates in bohr, (natom, 3), and
-            charges, (natom,), of the atoms, and the AO basis.
-    """
-
-    coordinates, charges = atoms_of(mol)
-    if basisset is None:
-        if isinstance(mol, AOBasis):
-            return coordinates, charges, mol
-        basisset = psi4.core.Wavefunction.build(mol).basisset()
-
-    return coordinates, charges, as_ao_basis(basisset)
+    return Psi4Basis(psi4.core.Wavefunction.build(molecule).basisset())

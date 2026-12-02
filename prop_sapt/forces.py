@@ -14,7 +14,7 @@ import logging
 from typing import Sequence
 import numpy as np
 
-from .backends.psi4_basis import AtomsLike, atoms_and_basis, atoms_of
+from .backends.ao_basis import AtomsLike, atoms_and_basis, atoms_of
 
 logger = logging.getLogger(__name__)
 

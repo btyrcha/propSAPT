@@ -1,8 +1,12 @@
-"""Static checks of how the package imports itself."""
+"""Checks of how the package imports itself, and Psi4."""
 
 import ast
 import re
+import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 import prop_sapt
 
@@ -13,6 +17,7 @@ ABSOLUTE_IMPORT = re.compile(r"^\s*(?:from|import)\s+prop_sapt\b", re.MULTILINE)
 #: the analysis modules are not among them.
 PSI4_MODULES = {
     "artifacts.py",
+    "backends/ao_basis.py",  # for type annotations only
     "backends/psi4_backend.py",
     "backends/psi4_basis.py",
     "basis_fetch.py",
@@ -95,3 +100,72 @@ def test_only_psi4_facing_modules_import_psi4():
 
     assert sorted(importing - PSI4_MODULES) == []
     assert sorted(PSI4_MODULES - importing) == []
+
+
+#: Imports a module of the package where Psi4 cannot be imported, in a Python of its own.
+#: The package's `__init__`, which loads Psi4 through `Dimer`, is left out.
+IMPORT_WITHOUT_PSI4 = """
+import importlib, sys, types
+
+directory, module = sys.argv[1:3]
+package = types.ModuleType("prop_sapt")
+package.__path__ = [directory]
+sys.modules["prop_sapt"] = package
+sys.modules["psi4"] = None
+importlib.import_module(f"prop_sapt.{module}")
+"""
+
+#: Without Psi4, arguments that are no AO basis are of the wrong type.
+WRONG_ARGUMENTS_WITHOUT_PSI4 = """
+from prop_sapt.backends.ao_basis import as_ao_basis, atoms_and_basis
+
+for call in (lambda: as_ao_basis("aug-cc-pvtz"), lambda: atoms_and_basis(None, None)):
+    try:
+        call()
+    except TypeError:
+        continue
+    raise AssertionError("no TypeError")
+"""
+
+
+def _run_without_psi4(module: str, code: str = "") -> subprocess.CompletedProcess:
+    """Imports `module` of the package, and runs `code`, without Psi4."""
+
+    directory = Path(prop_sapt.__file__).parent
+    return subprocess.run(
+        [sys.executable, "-c", IMPORT_WITHOUT_PSI4 + code, str(directory), module],
+        capture_output=True,
+        text=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "module",
+    [
+        "backends",
+        "cpscf_solver",
+        "helper_SAPT_DF",
+        "options",
+        "checks",
+        "cubes",
+        "evaluate",
+        "forces",
+        "partition",
+    ],
+)
+def test_import_without_psi4(module):
+    """The SAPT core and the analysis modules load without Psi4: neither they nor the
+    modules they import need it, so another backend could replace it."""
+
+    result = _run_without_psi4(module)
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_wrong_arguments_without_psi4():
+    """The analysis functions take only AO bases where Psi4 is not installed, and say
+    so for anything else."""
+
+    result = _run_without_psi4("backends.ao_basis", WRONG_ARGUMENTS_WITHOUT_PSI4)
+
+    assert result.returncode == 0, result.stderr

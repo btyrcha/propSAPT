@@ -29,7 +29,7 @@ from typing import Sequence
 import numpy as np
 
 from .backends.base import AOBasis
-from .backends.psi4_basis import BasisLike, as_ao_basis
+from .backends.ao_basis import BasisLike, as_ao_basis
 from .options import PROPSAPT_OPTIONS
 
 

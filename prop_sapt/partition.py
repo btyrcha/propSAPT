@@ -43,7 +43,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 import numpy as np
 
-from .backends.psi4_basis import BasisLike, as_ao_basis
+from .backends.ao_basis import BasisLike, as_ao_basis
 from .checks import check_charge_closure, check_partition_of_unity
 from .evaluate import (
     _get_chunk_size,
