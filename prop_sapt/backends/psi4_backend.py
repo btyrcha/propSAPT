@@ -13,6 +13,7 @@ file, see `prop_sapt.log`.
 
 import logging
 import time
+import warnings
 from collections.abc import Sequence
 from contextlib import contextmanager
 from functools import cached_property, wraps
@@ -87,6 +88,38 @@ def changed_psi4_options() -> dict | None:
         return None
 
     return prepare_options_for_set_options()
+
+
+def warn_of_ecps(basisset: psi4.core.BasisSet, stacklevel: int = 2):
+    """
+    Warn if a basis set has effective core potentials (ECPs), and log the same message.
+    propSAPT is all-electron: the potentials of the monomers (`MonomerReference.V`) are
+    those of their nuclei, without the ECP operators, and Psi4 sets the nuclear charges
+    of the dimer back to the full ones when the fitting basis sets are built.
+
+    Args:
+        basisset (psi4.core.BasisSet): The basis set, on the atoms of its molecule.
+        stacklevel (int, optional): Stack level of the warning, as in `warnings.warn`.
+            Defaults to the caller of this function.
+    """
+
+    if not basisset.has_ECP():
+        return
+
+    molecule = basisset.molecule()
+    elements = {
+        molecule.symbol(atom).capitalize()
+        for atom in range(molecule.natom())
+        if basisset.n_ecp_core(molecule.label(atom)) > 0
+    }
+    message = (
+        "The basis set has effective core potentials (ECPs), on "
+        f"{', '.join(sorted(elements))}. propSAPT is all-electron and may not perform "
+        "well with them: the electrostatic energy takes the full nuclear charges, and "
+        "the ECP operators are left out of the monomer potentials."
+    )
+    warnings.warn(message, UserWarning, stacklevel=stacklevel)
+    logger.warning(message)
 
 
 class Psi4OutputFormatter(logging.Formatter):
@@ -280,6 +313,8 @@ class Psi4Backend(Backend):
             dimer, psi4.core.get_global_option("BASIS")
         )
         self.mints = psi4.core.MintsHelper(self.dimer_wfn.basisset())
+        # attributed to the caller of `Dimer(...)`
+        warn_of_ecps(self.dimer_wfn.basisset(), stacklevel=4)
 
         # DF integrals in AO
         aux_basis = psi4.core.BasisSet.build(

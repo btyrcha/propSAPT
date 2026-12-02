@@ -870,6 +870,8 @@ Known limitations
 * **Closed-shell references only.** The monomers must be closed-shell singlets with an
   ``RHF`` or ``RKS`` reference; unrestricted references are not implemented.
 * **All-electron only.** Frozen core is not supported, and :class:`~prop_sapt.molecule.Dimer`
-  rejects the ``FREEZE_CORE`` option.
+  rejects the ``FREEZE_CORE`` option. It warns about a basis set with effective core
+  potentials (ECPs): the SCFs use them, but the potentials in the SAPT terms do not, so the
+  electrostatic energies are wrong and the other results less accurate.
 * **Finite-field files.** :func:`~prop_sapt.finite_field.finite_field_sapt` writes the SAPT energies of
   every field into the working directory, :file:`results-<axis>-<sign><field>.csv`.

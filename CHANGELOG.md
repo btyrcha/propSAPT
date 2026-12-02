@@ -47,6 +47,9 @@ requests of the private repository propSAPT was developed in before it was publi
 - `make_cube` and `calc_force_at_nuc` write one line on the basis set into the output, where
   Psi4 printed it. Psi4's timings are around `Dimer.make_cube` and no longer come with
   `prop_sapt.cubes.make_cube`.
+- `Dimer` warns about a basis set with effective core potentials (ECPs), which propSAPT
+  does not support. See the
+  [usage guide](https://btyrcha.github.io/propSAPT/usage.html#known-limitations).
 
 ### Fixed
 

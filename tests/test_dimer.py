@@ -1,10 +1,14 @@
+import logging
+import warnings
+
 import numpy as np
 import psi4
 import pytest
+from psi4.driver.p4util import OptionsState
 
 from .he_h2 import HE_H2
 from prop_sapt import Dimer, get_propsapt_options
-from prop_sapt.backends.psi4_backend import jk_memory_doubles
+from prop_sapt.backends.psi4_backend import jk_memory_doubles, warn_of_ecps
 
 HE_H = """
 symmetry c1
@@ -61,6 +65,49 @@ def test_frozen_core_off_accepted(reset_freeze_core, freeze_core):
     psi4.set_options({"freeze_core": freeze_core})
     with pytest.raises(ValueError, match="Monomer A has multiplicity 2"):
         Dimer(HE_H.format(atom_A="H", mult_A=2, atom_B="He", mult_B=1))
+
+
+def test_ecps_warn(caplog):
+    """A basis set with effective core potentials warns where the dimer is made, and in
+    the log, once, also when the ECP is on monomer B."""
+
+    psi4.core.set_output_file("output.dat", True)
+    saved = OptionsState(["BASIS"], ["DF_BASIS_SAPT"], ["SCF_TYPE"])
+    try:
+        psi4.set_options(
+            {
+                "basis": "def2-svp",
+                "df_basis_sapt": "def2-svp-ri",
+                "scf_type": "df",
+            }
+        )
+        with (
+            pytest.warns(UserWarning, match=r"\(ECPs\), on Xe\.") as caught,
+            caplog.at_level(logging.WARNING, logger="prop_sapt"),
+        ):
+            Dimer(HE_H.format(atom_A="He", mult_A=1, atom_B="Xe", mult_B=1))
+    finally:
+        saved.restore()
+
+    ecp_warnings = [w for w in caught if "ECPs" in str(w.message)]
+    assert [w.filename for w in ecp_warnings] == [__file__]
+    assert [r.levelname for r in caplog.records if "ECPs" in r.message] == ["WARNING"]
+
+
+def test_no_ecp_warning_without_ecps():
+    """def2 basis sets have ECPs from Rb on: lighter atoms, and ghosts of heavy ones,
+    have none."""
+
+    psi4.core.set_output_file("output.dat", True)
+    molecule = psi4.core.Molecule.from_string(
+        HE_H.format(atom_A="Kr", mult_A=1, atom_B="@Xe", mult_B=1)
+    )
+    molecule.update_geometry()
+    basisset = psi4.core.BasisSet.build(molecule, "ORBITAL", "def2-svp")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        warn_of_ecps(basisset)
 
 
 def test_jk_memory_follows_psi4_memory(monkeypatch):
