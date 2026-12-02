@@ -6,7 +6,7 @@ import numpy as np
 import psi4
 from psi4.driver import p4util
 
-from prop_sapt import reset_propsapt_options, set_propsapt_options
+from prop_sapt import Dimer, reset_propsapt_options, set_propsapt_options
 from prop_sapt.checks import InvariantWarning
 from prop_sapt.evaluate import evaluate_density
 from prop_sapt.partition import (
@@ -16,6 +16,8 @@ from prop_sapt.partition import (
     hirshfeld_fragment_weights,
     molecular_grid,
 )
+
+from .he_h2 import HE_H2
 
 FRAGMENT_ATOMS = {"A": [0], "B": [1, 2]}  # He | H2, as in `prepare_dimer`
 QUADRATURE_ATOL = 1e-6  # quadrature error of the default grid, 5e-7 measured
@@ -497,6 +499,77 @@ def test_dimer_fragment_operators(
             expected.dipole(fragment, densities["B"]),
             rtol=1e-14,
             atol=1e-16,
+        )
+
+
+@pytest.fixture
+def damped_dimer():
+    """He-H2 from damped SCFs, whose density matrices (`Da`) mix those of the last two
+    iterations: they are not those of the orbitals. The options it changes are restored
+    afterwards."""
+
+    psi4.core.set_output_file("output.dat", True)
+    saved = p4util.OptionsState(
+        ["BASIS"],
+        ["DF_BASIS_SAPT"],
+        ["SCF_TYPE"],
+        ["E_CONVERGENCE"],
+        ["D_CONVERGENCE"],
+        ["DAMPING_PERCENTAGE"],
+    )
+    try:
+        psi4.set_options(
+            {
+                "basis": "aug-cc-pvdz",
+                "df_basis_sapt": "aug-cc-pvdz-ri",
+                "scf_type": "df",
+                "e_convergence": 1e-8,
+                "d_convergence": 1e-8,
+                "damping_percentage": 20,
+            }
+        )
+        return Dimer(HE_H2)
+    finally:
+        saved.restore()
+
+
+def test_hirshfeld_operators_of_a_damped_scf(damped_dimer):
+    """`Dimer.fragment_operators` takes the monomer densities of the occupied orbitals,
+    which the SAPT terms are made of. With a damped SCF they differ from Psi4's `Da`, by
+    about what the SCF convergence leaves; so do the operators."""
+
+    mol = damped_dimer
+    grid = molecular_grid(mol.basis)
+    of_orbitals = {
+        "A": 2 * mol.Co_A @ mol.Co_A.T,
+        "B": 2 * mol.Co_B @ mol.Co_B.T,
+    }
+    of_psi4 = {"A": 2 * np.asarray(mol.wfnA.Da()), "B": 2 * np.asarray(mol.wfnB.Da())}
+
+    for fragment in ("A", "B"):
+        damping = np.max(np.abs(of_orbitals[fragment] - of_psi4[fragment]))
+        assert 1e-11 < damping < 1e-5
+
+    ops, ops_of_orbitals, ops_of_psi4 = (
+        mol.fragment_operators(weights, grid=grid)
+        for weights in (
+            "hirshfeld",
+            hirshfeld_fragment_weights(grid.points, of_orbitals, mol.basis),
+            hirshfeld_fragment_weights(grid.points, of_psi4, mol.basis),
+        )
+    )
+    for fragment in ("A", "B"):
+        np.testing.assert_array_equal(
+            ops.overlap(fragment), ops_of_orbitals.overlap(fragment)
+        )
+        np.testing.assert_allclose(
+            ops.overlap(fragment), ops_of_psi4.overlap(fragment), rtol=0, atol=1e-6
+        )
+        np.testing.assert_allclose(
+            ops.population(fragment, of_orbitals[fragment]),
+            ops_of_psi4.population(fragment, of_orbitals[fragment]),
+            rtol=0,
+            atol=1e-7,
         )
 
 

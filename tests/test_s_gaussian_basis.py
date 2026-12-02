@@ -111,6 +111,18 @@ def test_s_gaussian_basis_matches_psi4(psi4_dimer, s_basis, densities, points):
         assert_close(s_basis.field_integrals(point), psi4_basis.field_integrals(point))
 
 
+def test_potential_of_non_symmetric_matrices(psi4_dimer, s_basis, points):
+    """Both codes take all elements of a matrix that is not symmetric."""
+
+    rng = np.random.default_rng(19)
+    dms = rng.standard_normal((2, s_basis.nbf, s_basis.nbf))
+    assert np.max(np.abs(dms - dms.transpose(0, 2, 1))) > 0.1
+
+    assert_close(
+        s_basis.potential(dms, points), psi4_dimer.basis.potential(dms, points)
+    )
+
+
 def test_s_gaussian_basis_of_p_functions(prepare_dimer):
     with pytest.raises(ValueError, match="s functions only"):
         SGaussianBasis.record(prepare_dimer.get_psi4_basisset())

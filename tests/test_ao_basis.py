@@ -10,6 +10,7 @@ from prop_sapt.backends.psi4_basis import (
     as_ao_basis,
     atoms_and_basis,
     atoms_of,
+    molecule_arrays,
 )
 
 HE_POSITION = np.array([-2.5, 0.0, 0.0])  # bohr, as in `prepare_dimer`
@@ -102,6 +103,23 @@ def test_potential_matches_potential_integrals(basis, points):
         np.testing.assert_allclose(
             potential[:, i], np.einsum("Mij,ij->M", dms, integrals), rtol=1e-9
         )
+
+
+def test_potential_of_non_symmetric_matrices(basis, points):
+    """Tr(D V) takes all elements of D, not one triangle: the potential of a matrix that
+    is not symmetric is that of its symmetric part, V being symmetric."""
+
+    rng = np.random.default_rng(17)
+    dm = rng.standard_normal((basis.nbf, basis.nbf))
+    parts = [dm, dm.T, 0.5 * (dm + dm.T)]
+    triangles = [np.tril(dm) + np.tril(dm, -1).T, np.triu(dm) + np.triu(dm, 1).T]
+
+    potential = basis.potential(np.stack(parts + triangles), points[:6])
+
+    np.testing.assert_allclose(potential[1], potential[0], rtol=0, atol=1e-11)
+    np.testing.assert_allclose(potential[2], potential[0], rtol=0, atol=1e-11)
+    for triangle in potential[3:]:
+        assert np.max(np.abs(triangle - potential[0])) > 0.1
 
 
 def test_potential_of_no_points(basis):
@@ -210,6 +228,32 @@ def test_atoms_of_updates_the_geometry(prepare_dimer, monkeypatch):
     expected, _, _, elements, _ = mol.to_arrays()
     np.testing.assert_array_equal(coordinates, expected)
     np.testing.assert_array_equal(charges, elements)
+
+
+@pytest.mark.parametrize(
+    "atoms, basis_name, charges",
+    [
+        ("Xe 0.0 0.0 0.0\nHe 6.0 0.0 0.0", "def2-svp", [54 - 28, 2]),
+        ("He 0.0 0.0 0.0\n@Ne 6.0 0.0 0.0\n@He 3.0 0.0 0.0", "cc-pvdz", [2, 0, 0]),
+    ],
+    ids=["ecp", "ghosts"],
+)
+def test_charges_of_ecp_and_ghost_atoms(atoms, basis_name, charges):
+    """The charges are those of `Molecule.to_arrays`, which the analysis functions took
+    before: an ECP reduces the charge of its atom once the basis set has been built, and
+    ghost atoms have none."""
+
+    molecule = psi4.core.Molecule.from_string(
+        f"symmetry c1\nno_com\nno_reorient\nunits bohr\n0 1\n{atoms}"
+    )
+    molecule.update_geometry()
+    basisset = psi4.core.BasisSet.build(molecule, "ORBITAL", basis_name)
+
+    expected, _, _, elements, _ = molecule.to_arrays()
+    np.testing.assert_array_equal(elements, charges)
+    for arrays in (molecule_arrays(molecule), atoms_of(Psi4Basis(basisset))):
+        np.testing.assert_array_equal(arrays[0], expected)
+        np.testing.assert_array_equal(arrays[1], elements)
 
 
 def test_atoms_and_basis_of_something_else(prepare_dimer, basis):
