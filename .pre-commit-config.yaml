@@ -1,0 +1,70 @@
+# pre-commit hooks for propSAPT. They check only the files being committed.
+#
+# One-time setup, in the prop-sapt environment (the hooks then run on its Python):
+#   pip install pre-commit
+#   pre-commit install            # installs the commit hook
+#   pre-commit run --all-files    # first run over the existing code
+#
+# Day to day:
+#   pre-commit autoupdate                    # bump hook versions (every month or two)
+#   SKIP=<hook-id> git commit ...            # skip one hook once, after checking by hand
+#
+# black and flake8 run the checks CI runs (.github/workflows/python-package-conda.yml).
+# black's style is fixed within a major version: bump its rev together with the pins
+# in CI and prop-sapt.yaml.
+
+repos:
+  # --- General hygiene ------------------------------------------------------
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files # stray data dumps and outputs
+        args: [--maxkb=1000]
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: debug-statements # leftover breakpoint() / pdb
+      - id: detect-private-key
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: no-commit-to-branch # main changes only through pull requests
+
+  # --- Secrets (API keys, tokens, passwords) ---------------------------------
+  # detect-private-key above catches private keys only. For a thorough scan,
+  # uncomment gitleaks. pre-commit builds it with Go, which it downloads on
+  # first run if Go isn't installed (a few minutes, once).
+  # - repo: https://github.com/gitleaks/gitleaks
+  #   rev: v8.30.0
+  #   hooks:
+  #     - id: gitleaks
+
+  # --- Python ---------------------------------------------------------------
+  - repo: https://github.com/psf/black-pre-commit-mirror
+    rev: 26.10.1
+    hooks:
+      - id: black
+
+  # The errors CI stops on: syntax errors and undefined names.
+  - repo: https://github.com/PyCQA/flake8
+    rev: 7.5.0
+    hooks:
+      - id: flake8
+        args: ["--select=E9,F63,F7,F82", --show-source]
+
+  # --- Notebooks ------------------------------------------------------------
+  # The example notebooks are kept without outputs and widget state.
+  - repo: https://github.com/kynan/nbstripout
+    rev: 0.9.2
+    hooks:
+      - id: nbstripout
+
+  # --- Metadata -------------------------------------------------------------
+  # CITATION.cff feeds GitHub's "Cite this repository" and Zenodo. The workflows
+  # are checked against their schema, as release.yml runs only on a tag push.
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 0.40.0
+    hooks:
+      - id: check-github-workflows
+      - id: check-citation-file-format
