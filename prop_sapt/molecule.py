@@ -408,9 +408,27 @@ class Dimer(sinfinity):
 
         Raises:
             NotImplementedError: If the dimer's backend has none, see `Backend.basis`.
+            ValueError: If the backend's basis is not of the size of the dimer's
+                matrices, or not on the atoms of `fragments` in their order: its fragment
+                weights, nuclear charges and forces would be those of other atoms.
         """
 
-        return self.backend.basis
+        basis = self.backend.basis
+        if basis.nbf != self.nbf:
+            raise ValueError(
+                f"The backend's basis has {basis.nbf} functions, but its matrices "
+                f"{self.nbf}!"
+            )
+        atoms = self.backend.fragments.coordinates
+        if np.shape(basis.coordinates) != atoms.shape or not np.allclose(
+            basis.coordinates, atoms, rtol=0, atol=1e-6
+        ):
+            raise ValueError(
+                "The backend's basis is not on the dimer's atoms in the order of its "
+                "fragments!"
+            )
+
+        return basis
 
     def get_psi4_molecule(self) -> psi4.core.Molecule:
         """

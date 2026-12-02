@@ -233,6 +233,33 @@ def test_no_molecular_grid(s_dimer):
 
 
 @pytest.mark.parametrize(
+    "change, message",
+    [
+        ("order", "not on the dimer's atoms"),
+        ("size", "has 2 functions, but its matrices 3"),
+    ],
+)
+def test_basis_of_other_atoms_or_functions(psi4_dimer, s_basis, grid, change, message):
+    """A dimer refuses a backend's basis on its atoms in another order, which would
+    swap the fragments' weights without an error, or with other functions."""
+
+    if change == "order":
+        basis = SGaussianBasis(
+            s_basis.shells, s_basis.coordinates[::-1], s_basis.charges[::-1]
+        )
+    else:
+        basis = SGaussianBasis(s_basis.shells[:2], s_basis.coordinates, s_basis.charges)
+    dimer = Dimer.from_backend(ReplayBackend.record(psi4_dimer.backend, basis=basis))
+
+    for analyse in (
+        lambda: dimer.basis,
+        lambda: dimer.fragment_operators("becke", grid=grid),
+    ):
+        with pytest.raises(ValueError, match=message):
+            analyse()
+
+
+@pytest.mark.parametrize(
     "analyse",
     [
         lambda dimer: dimer.basis,

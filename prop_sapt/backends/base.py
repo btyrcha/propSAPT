@@ -129,7 +129,8 @@ class AOBasis(ABC):
     @property
     @abstractmethod
     def coordinates(self) -> np.ndarray:
-        """Coordinates of the atoms in bohr, (natom, 3), ghost atoms included."""
+        """Coordinates of the atoms in bohr, (natom, 3), ghost atoms included. Those of
+        a backend's `basis` are its `fragments.coordinates`, in their order."""
 
     @property
     @abstractmethod
@@ -321,8 +322,8 @@ class Backend(ABC):
 
     @property
     def basis(self) -> AOBasis:
-        """The dimer basis set on the dimer's atoms, in the AO order of `S`, to analyse
-        AO matrices with. Not needed for energies, properties and density matrices;
+        """The dimer basis set on the dimer's atoms, in the order of `fragments` and the
+        AO order of `S`, to analyse AO matrices with. Not needed for energies, properties and density matrices;
         raises `NotImplementedError` if the backend has none, as by default."""
 
         raise NotImplementedError(
