@@ -23,7 +23,7 @@ Conventions every backend follows, where the arrays enter or leave propSAPT:
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -148,6 +148,28 @@ class AOBasis(ABC):
         Returns:
             np.ndarray: The values, (n, nbf).
         """
+
+    def value_blocks(
+        self, points: np.ndarray, block_size: int
+    ) -> Iterator[tuple[slice, np.ndarray]]:
+        """
+        `values` at consecutive blocks of `points`, at most `block_size` points at a
+        time, as propSAPT computes them. By default, one `values` call per block; a code
+        may keep what it needs between the blocks of one loop, but not after it.
+
+        Args:
+            points (np.ndarray): Points in bohr, (n, 3).
+            block_size (int): Largest number of points in a block, >= 1.
+
+        Yields:
+            tuple[slice, np.ndarray]: Slice of `points` in the block, and the values
+                there, (n_block, nbf).
+        """
+
+        for start in range(0, len(points), block_size):
+            block = points[start : start + block_size]
+
+            yield slice(start, start + len(block)), self.values(block)
 
     @abstractmethod
     def overlap(self) -> np.ndarray:

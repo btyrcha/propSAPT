@@ -5,6 +5,8 @@ The functions of `prop_sapt.evaluate`, `prop_sapt.partition`, `prop_sapt.cubes` 
 as well: `prop_sapt.backends.ao_basis.as_ao_basis` makes a `Psi4Basis` of it.
 """
 
+from collections.abc import Iterator
+
 import numpy as np
 import psi4
 from psi4.driver.p4util import OptionsState
@@ -39,9 +41,6 @@ class Psi4Basis(AOBasis):
 
         # made when first needed, and kept
         self._mints = None
-        self._extents = None
-        self._functions = None
-        self._max_points = 0  # points `_functions` has room for
 
     @property
     def nbf(self) -> int:
@@ -71,42 +70,59 @@ class Psi4Basis(AOBasis):
         return self._mints
 
     def values(self, points: np.ndarray) -> np.ndarray:
-        """Values of the basis functions at `points`, see `AOBasis.values`. The Psi4
-        objects that compute them are kept for the next call, with room for as many
-        points as the largest call had."""
+        """Values of the basis functions at `points`, see `AOBasis.values`."""
+
+        for _, phi in self.value_blocks(points, max(len(points), 1)):
+            return phi
+
+        return np.zeros((0, self.nbf))
+
+    def value_blocks(
+        self, points: np.ndarray, block_size: int
+    ) -> Iterator[tuple[slice, np.ndarray]]:
+        """Values of the basis functions at blocks of `points`, see
+        `AOBasis.value_blocks`. The Psi4 objects that compute them are made once per
+        loop and shared by its blocks (rebuilding them per block makes the values about
+        1.5 times slower). No other loop shares them, so loops in different threads do
+        not interfere, and their memory is freed when the loop ends."""
 
         n_points = len(points)
-        nbf = self.nbf
         if n_points == 0:
-            return np.zeros((0, nbf))
+            return
 
-        if self._extents is None:
-            # delta = 0 switches the screening off, any positive cutoff zeroes distant
-            # functions
-            self._extents = psi4.core.BasisExtents(self.basisset, 0.0)
-        if n_points > self._max_points:
-            self._functions = psi4.core.BasisFunctions(self.basisset, n_points, nbf)
-            self._max_points = n_points
-
-        block = psi4.core.BlockOPoints(
-            psi4.core.Vector.from_array(np.ascontiguousarray(points[:, 0])),
-            psi4.core.Vector.from_array(np.ascontiguousarray(points[:, 1])),
-            psi4.core.Vector.from_array(np.ascontiguousarray(points[:, 2])),
-            psi4.core.Vector.from_array(
-                np.zeros(n_points)
-            ),  # quadrature weights, unused
-            self._extents,
+        nbf = self.nbf
+        # delta = 0 switches the screening off, any positive cutoff zeroes distant
+        # functions
+        extents = psi4.core.BasisExtents(self.basisset, 0.0)
+        # room for the largest block: Psi4 does not check it
+        functions = psi4.core.BasisFunctions(
+            self.basisset, min(block_size, n_points), nbf
         )
-        self._functions.compute_functions(block)
 
-        # values come for the block's local functions, scatter them into Psi4 AO order
-        local_to_global = np.asarray(block.functions_local_to_global(), dtype=int)
-        phi = np.zeros((n_points, nbf))
-        phi[:, local_to_global] = np.asarray(self._functions.basis_values()["PHI"])[
-            :n_points, : local_to_global.size
-        ]
+        for start in range(0, n_points, block_size):
+            block_points = points[start : start + block_size]
+            n_block = len(block_points)
 
-        return phi
+            block = psi4.core.BlockOPoints(
+                psi4.core.Vector.from_array(np.ascontiguousarray(block_points[:, 0])),
+                psi4.core.Vector.from_array(np.ascontiguousarray(block_points[:, 1])),
+                psi4.core.Vector.from_array(np.ascontiguousarray(block_points[:, 2])),
+                psi4.core.Vector.from_array(
+                    np.zeros(n_block)
+                ),  # quadrature weights, unused
+                extents,
+            )
+            functions.compute_functions(block)
+
+            # values come for the block's local functions, scatter them into Psi4 AO
+            # order
+            local_to_global = np.asarray(block.functions_local_to_global(), dtype=int)
+            phi = np.zeros((n_block, nbf))
+            phi[:, local_to_global] = np.asarray(functions.basis_values()["PHI"])[
+                :n_block, : local_to_global.size
+            ]
+
+            yield slice(start, start + n_block), phi
 
     def overlap(self) -> np.ndarray:
         """Overlap matrix (`MintsHelper.ao_overlap`)."""

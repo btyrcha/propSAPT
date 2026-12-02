@@ -288,10 +288,7 @@ def _iter_phi_chunks(
             values there, shape (n_chunk, nbf).
     """
 
-    for start in range(0, len(points), chunk_size):
-        chunk_points = points[start : start + chunk_size]
-
-        yield slice(start, start + len(chunk_points)), basis.values(chunk_points)
+    yield from basis.value_blocks(points, chunk_size)
 
 
 def _evaluate_on_points(

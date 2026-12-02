@@ -1,5 +1,8 @@
 """The AO basis contract, `prop_sapt.backends.AOBasis`, and Psi4's, against Psi4 itself."""
 
+import sys
+import threading
+
 import numpy as np
 import psi4
 import pytest
@@ -51,7 +54,7 @@ def test_basis_of_the_psi4_backend(prepare_dimer, basis):
 
 def test_values_match_compute_phi(basis, points, phi_ref):
     """The values of any number of points at once, whatever the calls before: fewer
-    points, more points than the kept Psi4 objects have room for, none."""
+    points, more points, none."""
 
     fresh = Psi4Basis(basis.basisset)
     for stop in (7, 40, 1, 40, 0, 13):
@@ -67,6 +70,61 @@ def test_values_are_kept_by_the_caller(basis, points, phi_ref):
     basis.values(points[20:40])
 
     np.testing.assert_allclose(values, phi_ref[:5], rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize("block_size", [1, 7, 40, 100])
+def test_value_blocks(basis, points, phi_ref, block_size):
+    """Blocks of at most `block_size` points, in order, the last one shorter, as the
+    contract's default makes them of `values`."""
+
+    blocks = list(basis.value_blocks(points, block_size))
+    default = list(AOBasis.value_blocks(basis, points, block_size))
+
+    assert [chunk for chunk, _ in blocks] == [chunk for chunk, _ in default]
+    assert all(0 < chunk.stop - chunk.start <= block_size for chunk, _ in blocks)
+    np.testing.assert_allclose(
+        np.concatenate([values for _, values in blocks]), phi_ref, rtol=0, atol=1e-14
+    )
+    assert list(basis.value_blocks(points[:0], block_size)) == []
+
+
+@pytest.fixture
+def frequent_thread_switches():
+    """Python changes threads as often as it can."""
+
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    yield
+    sys.setswitchinterval(interval)
+
+
+def test_values_in_two_threads(basis, points, phi_ref, frequent_thread_switches):
+    """Two threads that share a basis, as the calls on one dimer do, each get the values
+    at their own points."""
+
+    blocks = [slice(0, 20), slice(20, 40)]
+    start = threading.Barrier(len(blocks))
+    wrong = [0, 0]
+    failures = []
+
+    def evaluate(thread):
+        try:
+            start.wait()
+            for _ in range(1000):
+                values = basis.values(points[blocks[thread]])
+                error = np.max(np.abs(values - phi_ref[blocks[thread]]))
+                wrong[thread] += error > 1e-12
+        except Exception as error:
+            failures.append(error)
+
+    threads = [threading.Thread(target=evaluate, args=(thread,)) for thread in (0, 1)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert failures == []
+    assert wrong == [0, 0]
 
 
 def test_values_of_any_memory_layout(basis, points, phi_ref):
