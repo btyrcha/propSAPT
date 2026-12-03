@@ -10,11 +10,12 @@ computed once per geometry. The number of electrons any AO density matrix D puts
 fragment X is then a trace, Tr(D W_X), with no further grid work. The first-moment
 matrices (r_q times the same weights) give fragment dipoles in the same way.
 
-Points are in bohr. Matrices are in the AO basis of the given Psi4 basis set, in Psi4 AO
-order, and no spin factor is applied, as in `prop_sapt.evaluate`: the density matrices
-of `calc_densities` follow the `Da` convention, pass `2 * D` for the total (RHF) density.
+Points are in bohr. Matrices are in the given basis set, in its AO order (a
+`prop_sapt.backends.AOBasis`, such as `Dimer.basis`, or a Psi4 basis set), and no spin
+factor is applied, as in `prop_sapt.evaluate`: the density matrices of `calc_densities`
+follow the `Da` convention, pass `2 * D` for the total (RHF) density.
 
-Fragment weights come from any partitioning: the Becke partition of Psi4's molecular grid
+Fragment weights come from any partitioning: the Becke partition of the molecular grid
 (`becke_fragment_weights`), Hirshfeld-like weights from the monomer densities
 (`hirshfeld_fragment_weights`), or weights computed elsewhere, e.g. LISA or MBIS weights
 from horton_part on its own grid, passed as arrays with that grid's points and weights.
@@ -30,7 +31,8 @@ FragmentOperators
 Functions
 ---------
 molecular_grid
-    Psi4's Becke-partitioned molecular quadrature grid of a basis set's molecule.
+    Becke-partitioned molecular quadrature grid of a basis set's atoms, Psi4's for a Psi4
+    basis set.
 becke_fragment_weights
     Becke fragment weights on a `QuadratureGrid`, from the atoms of each fragment.
 hirshfeld_fragment_weights
@@ -40,12 +42,10 @@ hirshfeld_fragment_weights
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 import numpy as np
-import psi4
-from psi4.driver import p4util
 
+from .backends.ao_basis import BasisLike, as_ao_basis
 from .checks import check_charge_closure, check_partition_of_unity
 from .evaluate import (
-    _check_basisset,
     _get_chunk_size,
     _iter_phi_chunks,
     _prepare_points,
@@ -75,21 +75,22 @@ class QuadratureGrid:
 
 
 def molecular_grid(
-    basisset: psi4.core.BasisSet,
+    basisset: BasisLike,
     radial_points: int | None = None,
     spherical_points: int | None = None,
     nuclear_scheme: str = "TREUTLER",
     bs_radius_alpha: float | None = None,
 ) -> QuadratureGrid:
     """
-    Build Psi4's molecular quadrature grid around the atoms of `basisset.molecule()`.
+    Build the molecular quadrature grid around the atoms of a basis set, with the
+    quantum-chemistry code of the basis set: Psi4's grid for a Psi4 basis set.
 
     Every atom, ghost atoms included, gets a Treutler radial grid times a Lebedev
     spherical grid, unpruned, and space is divided between the atoms by `nuclear_scheme`.
     The grid options are set here and do not follow the global Psi4 DFT options.
 
     Args:
-        basisset (psi4.core.BasisSet): Basis set whose molecule carries the grid.
+        basisset (AOBasis | psi4.core.BasisSet): Basis set whose atoms carry the grid.
         radial_points (int | None, optional): Radial points per atom.
             Defaults to the `quadrature_radial_points` option.
         spherical_points (int | None, optional): Lebedev points per radial shell, one of
@@ -103,9 +104,12 @@ def molecular_grid(
 
     Returns:
         QuadratureGrid: Points, weights and parent atoms of the grid.
+
+    Raises:
+        NotImplementedError: If the code of the basis set has no such grid.
     """
 
-    _check_basisset(basisset)
+    basis = as_ao_basis(basisset)
     radial_points = _positive_int(
         radial_points, "quadrature_radial_points", "radial_points"
     )
@@ -123,49 +127,11 @@ def molecular_grid(
             f"`bs_radius_alpha` should be a positive number, was {bs_radius_alpha}!"
         )
 
-    int_options = {
-        "DFT_RADIAL_POINTS": radial_points,
-        "DFT_SPHERICAL_POINTS": spherical_points,
-    }
-    str_options = {
-        "DFT_NUCLEAR_SCHEME": str(nuclear_scheme).upper(),
-        "DFT_RADIAL_SCHEME": "TREUTLER",
-        "DFT_PRUNING_SCHEME": "NONE",
-        "DFT_BLOCK_SCHEME": "ATOMIC",  # every block of points belongs to one atom
-    }
-
-    # the Python binding takes only integer and string options,
-    # the radial extent is read from the global options
-    saved_options = p4util.OptionsState(["DFT_BS_RADIUS_ALPHA"])
-    try:
-        psi4.core.set_global_option("DFT_BS_RADIUS_ALPHA", float(bs_radius_alpha))
-        grid = psi4.core.DFTGrid.build(
-            basisset.molecule(), basisset, int_options, str_options
-        )
-    finally:
-        saved_options.restore()
-
-    points, weights, atom_index = [], [], []
-    for block in grid.blocks():
-        n_block = block.npoints()
-        points.append(
-            np.column_stack(
-                [np.asarray(v)[:n_block] for v in (block.x(), block.y(), block.z())]
-            )
-        )
-        weights.append(np.asarray(block.w())[:n_block])
-        atom_index.append(np.full(n_block, block.parent_atom(), dtype=int))
-
-    atom_index = np.concatenate(atom_index)
-    natom = basisset.molecule().natom()
-    if np.any((atom_index < 0) | (atom_index >= natom)):
-        raise RuntimeError("Psi4 returned grid blocks without a parent atom!")
-
-    return QuadratureGrid(
-        points=np.concatenate(points),
-        weights=np.concatenate(weights),
-        atom_index=atom_index,
+    points, weights, atom_index = basis.molecular_grid(
+        radial_points, spherical_points, nuclear_scheme, bs_radius_alpha
     )
+
+    return QuadratureGrid(points=points, weights=weights, atom_index=atom_index)
 
 
 def becke_fragment_weights(
@@ -223,7 +189,7 @@ def becke_fragment_weights(
 def hirshfeld_fragment_weights(
     points: np.ndarray,
     densities: Mapping[str, np.ndarray],
-    basisset: psi4.core.BasisSet,
+    basisset: BasisLike,
     chunk_size: int | None = None,
 ) -> dict[str, np.ndarray]:
     """
@@ -237,7 +203,7 @@ def hirshfeld_fragment_weights(
         points (np.ndarray): Points in bohr, shape (..., 3).
         densities (Mapping[str, np.ndarray]): AO density matrix of each fragment,
             shape (nbf, nbf), e.g. {"A": 2 * Da_A, "B": 2 * Da_B}.
-        basisset (psi4.core.BasisSet): Basis set of the density matrices.
+        basisset (AOBasis | psi4.core.BasisSet): Basis set of the density matrices.
         chunk_size (int | None, optional): Number of points evaluated at once.
             Defaults to the `point_eval_chunk_size` option.
 
@@ -345,7 +311,7 @@ class FragmentOperators:
         points: np.ndarray,
         weights: np.ndarray,
         fragment_weights: Mapping[str, np.ndarray],
-        basisset: psi4.core.BasisSet,
+        basisset: BasisLike,
         dipole: bool = True,
         chunk_size: int | None = None,
         partition_of_unity: bool = True,
@@ -365,7 +331,7 @@ class FragmentOperators:
                 without its last axis.
             fragment_weights (Mapping[str, np.ndarray]): Weight w_X of each fragment at
                 the points, with the same shape as `weights`.
-            basisset (psi4.core.BasisSet): Basis set of the operators.
+            basisset (AOBasis | psi4.core.BasisSet): Basis set of the operators.
             dipole (bool, optional): Also compute the first-moment matrices, needed for
                 `dipole`. Defaults to True.
             chunk_size (int | None, optional): Number of points evaluated at once.
@@ -383,7 +349,7 @@ class FragmentOperators:
             FragmentOperators: Operators of the fragments in the basis of `basisset`.
         """
 
-        _check_basisset(basisset)
+        basis = as_ao_basis(basisset)
         points = _prepare_points(points)
         chunk_size = _get_chunk_size(chunk_size)
         names = _check_fragment_names(fragment_weights)
@@ -403,17 +369,17 @@ class FragmentOperators:
                 flat_points,
                 weights,
                 fragment_weights,
-                basisset,
+                basis,
                 chunk_size=chunk_size,
             )
 
-        nbf = basisset.nbf()
+        nbf = basis.nbf
         overlaps = {name: np.zeros((nbf, nbf)) for name in names}
         first_moments = (
             {name: np.zeros((3, nbf, nbf)) for name in names} if dipole else None
         )
 
-        for chunk, phi in _iter_phi_chunks(flat_points, basisset, chunk_size):
+        for chunk, phi in _iter_phi_chunks(flat_points, basis, chunk_size):
             chunk_points = flat_points[chunk]
             for name in names:
                 weighted_phi = (weights[chunk] * fragment_weights[name][chunk])[
@@ -436,7 +402,7 @@ class FragmentOperators:
 
         ao_overlap = None
         if partition_of_unity:
-            ao_overlap = np.asarray(psi4.core.MintsHelper(basisset).ao_overlap())
+            ao_overlap = basis.overlap()
 
         return cls(overlaps, first_moments, ao_overlap=ao_overlap)
 

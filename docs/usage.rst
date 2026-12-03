@@ -70,6 +70,10 @@ These attributes are read-only, since replacing one would not change the calcula
 :meth:`Dimer.from_backend <prop_sapt.molecule.Dimer.from_backend>` makes a dimer of a
 backend that has run already, such as a ``Psi4Backend`` built beforehand.
 
+``dimer.basis`` is the dimer's basis set as the analysis functions below take it (an
+:class:`~prop_sapt.backends.base.AOBasis`): point evaluation, fragment operators, cubes and
+forces. They take Psi4 basis sets too.
+
 The fragment structure is kept on the dimer as ``dimer.fragments``
 (:class:`~prop_sapt.fragments.DimerFragments`): the atoms of monomers A and B and of any
 extra fragments, their charges and multiplicities, the ghost atoms, and the coordinates in
@@ -613,25 +617,22 @@ To compute Hellmann-Feynman forces on nuclei from one-particle AO density matric
 
    from prop_sapt.forces import calc_force_at_nuc, calc_force_nuc_nuc
 
-   mol = dimer.get_psi4_molecule()
-   basisset = dimer.get_psi4_basisset()
-
    # Force on nucleus 0 from the interaction-induced density of monomer A
-   force = calc_force_at_nuc(mol, 2 * rho_A, atidx=0, basisset=basisset, add_nuclear=False)
+   force = calc_force_at_nuc(dimer.basis, 2 * rho_A, atidx=0, add_nuclear=False)
 
    # Pass multiple density matrices — integrals are computed only once
    forces = calc_force_at_nuc(
-       mol, [2 * rho_A_elst, 2 * rho_A_exch], atidx=0, basisset=basisset, add_nuclear=False
+       dimer.basis, [2 * rho_A_elst, 2 * rho_A_exch], atidx=0, add_nuclear=False
    )
 
    # Nuclear-nuclear repulsion only (no electron density needed)
-   force_nuc = calc_force_nuc_nuc(mol, atidx=0)
+   force_nuc = calc_force_nuc_nuc(dimer.basis, atidx=0)
 
 All forces are in atomic units (Hartree/Bohr). The nuclear-nuclear repulsion contribution
 is added by default; pass ``add_nuclear=False`` to obtain the electronic part only, as for
-interaction-induced densities above. The matrices must be in the AO basis of ``basisset``;
-without it, a basis set is built for ``mol`` from the current ``BASIS`` option, so pass the
-dimer's for its density matrices. As elsewhere, no spin factor is applied: pass
+interaction-induced densities above. A Psi4 molecule in place of ``dimer.basis`` needs the
+basis set the matrices are in as ``basisset=``, since without it one is built from the
+current ``BASIS`` option. As elsewhere, no spin factor is applied: pass
 ``2 * rho`` for the matrices of :func:`~prop_sapt.densities.calc_densities`.
 
 Evaluating at Arbitrary Points
@@ -647,7 +648,7 @@ points without the last axis.
    import numpy as np
    from prop_sapt.evaluate import evaluate_density, evaluate_orbital, evaluate_esp
 
-   basisset = dimer.get_psi4_basisset()
+   basisset = dimer.basis   # or a Psi4 basis set
 
    # density along the x axis
    line = np.zeros((200, 3))
@@ -661,14 +662,14 @@ points without the last axis.
    C = dimer.wfnA.Ca().np
    psi = evaluate_orbital(C[:, :3], line, basisset)              # shape (3, 200)
 
-   # ESP of the electrons; nuclei=True adds the nuclei of the basis set's molecule
+   # ESP of the electrons; nuclei=True adds the nuclei of the basis set's atoms
    esp = evaluate_esp(rho_A, line, basisset)
 
 The same functions are :class:`~prop_sapt.molecule.Dimer` methods that use the dimer basis set:
 ``dimer.evaluate_density(rho, points)``, ``dimer.evaluate_orbital(C, points)`` and
 ``dimer.evaluate_esp(rho, points)``.
 
-* Matrices must be in the AO basis of ``basisset``, in Psi4 AO order.
+* Matrices must be in the AO basis of ``basisset``, in its AO order (Psi4's).
 * No spin factor is applied. The density matrices returned by
   :func:`~prop_sapt.densities.calc_densities` follow the ``Da`` convention, so pass ``2 * rho``
   for the total (RHF) density, as the density cubes do.
@@ -727,7 +728,7 @@ and the electrons any density matrix :math:`D` puts on :math:`X` are the trace
 Fragment weights from any other partitioning (e.g. LISA or MBIS weights from
 horton_part) work as well: give them at the points of the grid they were computed on,
 with that grid's quadrature weights. Only these arrays are needed; the basis functions
-are evaluated by Psi4 in the given basis set:
+are those of the given basis set:
 
 .. code-block:: python
 
@@ -735,7 +736,7 @@ are evaluated by Psi4 in the given basis set:
 
    # points (n, 3) in bohr, quadrature weights (n,), fragment weights w_A, w_B (n,)
    ops = FragmentOperators.from_grid(
-       points, weights, {"A": w_A, "B": w_B}, dimer.get_psi4_basisset()
+       points, weights, {"A": w_A, "B": w_B}, dimer.basis
    )
    q_A = ops.charge("A", 2 * rho_pol)
 
@@ -790,8 +791,8 @@ It supports three matrix types:
    cube = dimer.make_cube(2 * rho_B, grid_step=0.1)
 
 :func:`prop_sapt.cubes.make_cube` does the same for any Psi4 molecule; pass the basis set
-the matrices are in as ``basisset=``, e.g. ``dimer.get_psi4_basisset()``, since without it
-a basis set is built from the current ``BASIS`` option. A grid from
+the matrices are in as ``basisset=``, e.g. ``dimer.basis``, since without it a basis set is
+built from the current ``BASIS`` option. A grid from
 :func:`prop_sapt.cubes.prepare_grid` can be reused across calls with ``grid=``.
 
 Working with cubes
@@ -869,6 +870,8 @@ Known limitations
 * **Closed-shell references only.** The monomers must be closed-shell singlets with an
   ``RHF`` or ``RKS`` reference; unrestricted references are not implemented.
 * **All-electron only.** Frozen core is not supported, and :class:`~prop_sapt.molecule.Dimer`
-  rejects the ``FREEZE_CORE`` option.
+  rejects the ``FREEZE_CORE`` option. It warns about a basis set with effective core
+  potentials (ECPs): the SCFs use them, but the potentials in the SAPT terms do not, so the
+  electrostatic energies are wrong and the other results less accurate.
 * **Finite-field files.** :func:`~prop_sapt.finite_field.finite_field_sapt` writes the SAPT energies of
   every field into the working directory, :file:`results-<axis>-<sign><field>.csv`.

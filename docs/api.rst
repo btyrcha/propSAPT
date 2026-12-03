@@ -22,6 +22,14 @@ Backends
    :members:
    :show-inheritance:
 
+.. automodule:: prop_sapt.backends.ao_basis
+   :members:
+   :show-inheritance:
+
+.. automodule:: prop_sapt.backends.psi4_basis
+   :members:
+   :show-inheritance:
+
 Properties
 ----------
 

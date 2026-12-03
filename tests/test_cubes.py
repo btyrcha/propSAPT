@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+
 import pytest
 
 import numpy as np
@@ -7,6 +9,7 @@ from prop_sapt.cubes import (
     Cube,
     add_cubes,
     cosine_similarity,
+    make_cube,
     read_cube_file,
     subtract_cubes,
 )
@@ -222,6 +225,78 @@ def test_dimer_cube_in_the_dimers_basis_set(prepare_dimer, density_A):
         saved_options.restore()
 
     np.testing.assert_array_equal(cube.volumetric_data, expected.volumetric_data)
+
+
+def test_cube_of_an_ao_basis(prepare_dimer, density_A):
+    """An AO basis is the atoms and the basis set, as the Psi4 molecule and basis set
+    of the dimer are."""
+
+    basis = prepare_dimer.backend.basis
+    settings = {"obj_type": ["density", "esp"], "grid_step": 1.0, "esp_nuclei": True}
+
+    expected = make_cube(
+        prepare_dimer.get_psi4_molecule(),
+        [density_A, density_A],
+        basisset=prepare_dimer.get_psi4_basisset(),
+        **settings,
+    )
+    for basisset in (None, basis, basis.basisset):
+        cubes = make_cube(basis, [density_A] * 2, basisset=basisset, **settings)
+        for cube, reference in zip(cubes, expected):
+            np.testing.assert_array_equal(
+                cube.volumetric_data, reference.volumetric_data
+            )
+            np.testing.assert_array_equal(cube.origin, reference.origin)
+            assert [a[0] for a in cube.atoms] == [a[0] for a in reference.atoms]
+            for atom, other in zip(cube.atoms, reference.atoms):
+                np.testing.assert_array_equal(atom[2], other[2])
+
+
+def test_cube_atoms_are_the_cubes_own(prepare_dimer, density_A):
+    """Moving the atoms of a cube moves neither the basis nor another cube's atoms."""
+
+    basis = prepare_dimer.backend.basis
+    coordinates = basis.coordinates.copy()
+    moved, other = make_cube(basis, [density_A] * 2, "density", grid=ESP_GRID)
+
+    for _, _, xyz in moved.atoms:
+        xyz += 1.0
+
+    np.testing.assert_array_equal(basis.coordinates, coordinates)
+    np.testing.assert_array_equal([xyz for _, _, xyz in other.atoms], coordinates)
+
+
+@pytest.mark.parametrize("basisset", ["aug-cc-pvtz", 23], ids=["name", "number"])
+def test_cube_rejects_another_basisset(prepare_dimer, density_A, basisset):
+    """A `basisset` of another type raises: it is not replaced by the basis set of the
+    `BASIS` option, whose functions the matrices are not in."""
+
+    with pytest.raises(TypeError, match="`basisset` should be of type"):
+        make_cube(prepare_dimer.get_psi4_molecule(), density_A, basisset=basisset)
+    with pytest.raises(TypeError, match="`basisset` should be of type"):
+        prepare_dimer.make_cube(density_A, basisset=basisset)
+
+
+def test_cube_rejects_another_molecule(prepare_dimer, density_A):
+    with pytest.raises(TypeError, match="`mol` should be of type"):
+        make_cube(prepare_dimer.geometry, density_A)
+
+
+def test_dimer_cube_in_the_backends_timer(prepare_dimer, density_A, monkeypatch):
+    """`Dimer.make_cube` runs in the timer of the dimer's backend."""
+
+    events = []
+
+    @contextmanager
+    def timer():
+        events.append("start")
+        yield
+        events.append("stop")
+
+    monkeypatch.setattr(prepare_dimer.backend, "timer", timer)
+    prepare_dimer.make_cube(density_A, grid=ESP_GRID)
+
+    assert events == ["start", "stop"]
 
 
 # --- Cube objects without a dimer: construction, arithmetic, integrals, file I/O ---
