@@ -179,3 +179,7 @@ The short version, for disclosures; the log below has the detail.
 ### 2026-11-25
 
 - Worked through a code review of the Psi4 backend pull request: J/K inputs cleared after a failed build, monomers with different numbers of orbitals rejected, `nao_aux` renamed `naux` (it now counts spherical fitting functions), Psi4's timer around the whole dimer construction again, clear errors from the Psi4 getters with another backend, the tensor folding of `compute_jk` tested on both sides, with docs and changelog notes for the API changes.
+
+### 2026-12-02
+
+- Added a pre-commit configuration (`.pre-commit-config.yaml`), adapted from a suggested setup after reviewing it against the repository.

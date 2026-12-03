@@ -101,7 +101,7 @@ To perform the SAPT energy decomposition, SAPT0 for an ``RHF`` dimer and SAPT(DF
 
    # Calculate all SAPT components
    energy_result = calc_sapt_energy(dimer)
-   
+
    print(energy_result)
 
 The result is a pandas Series of all SAPT energy components. It is also saved to
@@ -134,7 +134,7 @@ To calculate interaction-induced properties for a general one-electron operator:
 
    # Calculate property contributions
    property_result = calc_property(dimer, property_matrix)
-   
+
    print(property_result)
 
 For predefined properties, you can use the convenience functions, e.g., to calculate the dipole moment:
@@ -275,7 +275,7 @@ A bundle that does not match raises :class:`~prop_sapt.artifacts.ArtifactError`.
 The older layout of bare :file:`delta_dm_<key>.npy` and :file:`wfn_mon_<A/B>.npy` files is
 still written with :python:`matrix_format="npy"`, but it is deprecated, and so is the
 ``compress_matrices`` argument.
-   
+
 
 .. _viamd:
 
