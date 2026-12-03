@@ -157,3 +157,12 @@ def test_no_cpscf_jk_types_by_default():
 
     with pytest.raises(NotImplementedError, match="ArrayBackend has no CPSCF"):
         backend.build_cpscf_jk("DF")
+
+
+def test_no_basis_by_default():
+    """A backend without a basis still does energies, properties and densities."""
+
+    backend = ArrayBackend(**backend_data())
+
+    with pytest.raises(NotImplementedError, match="ArrayBackend has no `basis`"):
+        backend.basis

@@ -13,11 +13,10 @@ from time import time
 from collections.abc import Iterable
 from typing import Sequence
 import numpy as np
-import psi4
 
+from .backends.ao_basis import AtomsLike, atoms_and_basis
 from .options import PROPSAPT_OPTIONS
 from .evaluate import (
-    _electronic_esp,
     _evaluate_on_points,
     _get_chunk_size,
     _nuclear_potential,
@@ -374,18 +373,19 @@ def _check_same_grid(
 
 
 def make_cube(
-    mol: psi4.core.Molecule,
+    mol: AtomsLike,
     matrix: np.ndarray | Sequence[np.ndarray],
     obj_type: str | Iterable[str] = "density",
     **kwargs,
 ) -> Cube | list[Cube]:
     """
     Create a `Cube` object with volumetric data of the given `matrix`
-    calculated on a grid for a psi4 `Molecule` object. If iterables with matrices and types
+    calculated on a grid around the atoms of `mol`. If iterables with matrices and types
     are given as `matrix` and `obj_type` returns a list with a Cube for each element of the list.
 
     Args:
-        mol (psi4.core.Molecule): A corresponding molecule.
+        mol (AOBasis | psi4.core.Molecule): The atoms, as a Psi4 molecule or an AO basis
+            on them, such as `Dimer.basis`.
         matrix (np.ndarray | Sequence[np.ndarray]): Either density matrix,
             orbital coefficients vector (shape (nbf,) or one column (nbf, 1) of Psi4's `Ca()`),
             or list of such objects.
@@ -393,9 +393,10 @@ def make_cube(
             must be either "density", "orbital", "esp" or a list with such strings. Defaults to "density".
             For "esp" the `matrix` is a density matrix and the cube holds the electrostatic
             potential it generates, from analytic potential integrals (electrons negative).
-        **kwargs: `basisset` (psi4.core.BasisSet) is the basis set the matrices are in.
-            Without it, one is built for `mol` from the current `BASIS` option; pass it
-            for matrices of a `Dimer` (or use `Dimer.make_cube`, which does).
+        **kwargs: `basisset` (AOBasis | psi4.core.BasisSet) is the basis set the matrices
+            are in. Without it, that is `mol` if it is an AO basis; for a Psi4 molecule one
+            is built from the current `BASIS` option, so pass it for matrices of a `Dimer`
+            (or use `Dimer.make_cube`, which does).
             `grid` (dict) is a grid from `prepare_grid`, reused as given; otherwise one is
             built around `mol` with `grid_step` and `grid_overage` (bohr), which default to
             the `cube_grid_step` and `cube_grid_overage` options.
@@ -408,6 +409,11 @@ def make_cube(
             enclosed by the isovalues written into the cube comments. Defaults to the
             `cube_iso_sum_level` option.
             Values at the grid points come from `prop_sapt.evaluate`.
+
+    Raises:
+        TypeError: If `mol` or `basisset` is of another type.
+        ValueError: If `matrix` and `obj_type` do not match, or a matrix has the wrong
+            shape for the basis set.
 
     Returns:
         Cube | list[Cube]: Resulting cube(s).
@@ -451,25 +457,11 @@ def make_cube(
         "        |            `make_cube`             |        \n"
         "        |------------------------------------|        "
     )
-    psi4.core.tstart()
 
     # get basis set and geometry
     t_setup = time()
-    if isinstance(mol, psi4.core.Molecule):
-        if kwargs.get("basisset", None) is not None and isinstance(
-            kwargs["basisset"], psi4.core.BasisSet
-        ):
-            basisset = kwargs["basisset"]
-        else:
-            basisset = psi4.core.Wavefunction.build(mol).basisset()
-        geo_matrix, _, _, elez, _ = mol.to_arrays()
-
-    else:
-        raise TypeError(
-            f"`mol` should be of type `psi4.core.Molecule` was `{type(mol)}`!"
-        )
-
-    basisset.print_out()
+    geo_matrix, charges, basis = atoms_and_basis(mol, kwargs.get("basisset"))
+    logger.info(f"  Basis set      : {basis.nbf} functions, {len(charges)} atoms")
 
     if kwargs.get("grid", None) is not None and isinstance(kwargs["grid"], dict):
         grid = kwargs["grid"]
@@ -518,7 +510,7 @@ def make_cube(
     orbital_idx_arr = np.array(orbital_indices, dtype=int)
     esp_idx_arr = np.array(esp_indices, dtype=int)
 
-    nbf = basisset.nbf()
+    nbf = basis.nbf
     density_stack = (
         _stack_matrices([matrix[idx] for idx in density_indices], nbf)[0]
         if density_indices
@@ -534,8 +526,6 @@ def make_cube(
         if esp_indices
         else None
     )
-    if esp_indices:
-        mints = psi4.core.MintsHelper(basisset)
 
     chunk_size = _get_chunk_size(kwargs.get("chunk_size", None))
     yz_points = np.stack(
@@ -552,9 +542,9 @@ def make_cube(
         # ESP from analytic potential integrals
         if esp_indices:
             _t0 = time()
-            esp = _electronic_esp(points, mints, esp_stack)
+            esp = basis.potential(esp_stack, points)
             if esp_nuclei:
-                esp += _nuclear_potential(points, mol)
+                esp += _nuclear_potential(points, geo_matrix, charges)
             values[esp_idx_arr, i] = esp.reshape(slice_shape)
             t_esp += time() - _t0
 
@@ -562,7 +552,7 @@ def make_cube(
         if density_stack is not None or orbital_columns is not None:
             densities, orbitals = _evaluate_on_points(
                 points,
-                basisset,
+                basis,
                 chunk_size,
                 density_stack=density_stack,
                 orbital_columns=orbital_columns,
@@ -616,10 +606,10 @@ def make_cube(
             "comment1": "propSAPT .cube file",
             "comment2": comment2,
             "origin": [grid["x"][0], grid["y"][0], grid["z"][0]],
-            "n_atoms": len(elez),
+            "n_atoms": len(charges),
             "atoms": [
-                (int(atom_num), float(0.0), atom_xyz)
-                for atom_xyz, atom_num in zip(geo_matrix, elez)
+                (int(atom_num), float(0.0), np.copy(atom_xyz))
+                for atom_xyz, atom_num in zip(geo_matrix, charges)
             ],
             "n_x": grid["n_x"],
             "n_y": grid["n_y"],
@@ -634,7 +624,6 @@ def make_cube(
 
     # finalize
     logger.info(f"...finished in {(time() - t_start):5.2f} s total.")
-    psi4.core.tstop()
     logger.info("*" * 80)
 
     if len(cubes_list) == 1:
