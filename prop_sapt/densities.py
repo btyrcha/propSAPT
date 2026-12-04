@@ -211,7 +211,8 @@ def calc_densities(
             )
 
             logger.info(
-                f"Density matrices and monomer wavefunctions saved into {bundle}.\n"
+                f"Density matrices saved into the bundle {bundle}, with their metadata "
+                "and the monomer wavefunctions the backend stores.\n"
                 "To load use `prop_sapt.load_densities`."
             )
 

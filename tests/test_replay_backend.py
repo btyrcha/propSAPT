@@ -17,8 +17,10 @@ from prop_sapt import (
     calc_sapt_energy,
     densities,
     export_trexio,
+    load_densities,
     runner,
 )
+from prop_sapt.artifacts import ArtifactError
 from prop_sapt.backends.psi4_backend import Psi4Backend
 from prop_sapt.log import install_handler
 
@@ -259,9 +261,8 @@ def test_no_cpscf_jk_objects(replay_dimer):
     assert replay_dimer._cpscf_key is None
 
 
-# What still reads Psi4 objects of the dimer: the saving paths below, which step 1.5 of
-# the backend work moves onto the backend. Until then each fails with the error of the
-# dimer's Psi4 attributes.
+# What still reads Psi4 objects of the dimer: the Psi4-only extras below, which fail
+# with the error of the dimer's Psi4 attributes.
 PSI4_BACKEND_ERROR = "belongs to the Psi4 backend, but this dimer's backend is Replay"
 
 
@@ -280,17 +281,48 @@ def zero_densities(replay_dimer, monkeypatch):
     return {key: np.zeros((nbf, nbf)) for key in ["pol_A", "pol_B", "pol"]}
 
 
-def test_bundle_metadata_needs_psi4(replay_dimer, zero_densities, tmp_path):
-    """The bundles record the Psi4 basis set and options."""
+def test_bundles_of_the_replay_backend(
+    replay_dimer, matched_psi4_dimer, zero_densities, tmp_path
+):
+    """A replay dimer saves bundles without calling Psi4: they record the replay backend
+    and the fingerprint of the recorded basis set, and hold no wavefunctions. They load
+    without any backend, and check against dimers of the replay backend only."""
 
-    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
-        artifacts.artifact_metadata(replay_dimer)
-    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
-        artifacts.save_densities(
+    with no_psi4_calls():
+        path = artifacts.save_densities(
             tmp_path / "densities.npz", zero_densities, replay_dimer
         )
-    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
+        densities = load_densities(path, replay_dimer)
+
+    metadata = densities.metadata
+    assert densities.backend == "replay"
+    assert metadata["backend"] == {"name": "replay", "version": None}
+    assert metadata["ao_order"] == "replay"
+    assert metadata["basis"] == matched_psi4_dimer.backend.basis_fingerprint()
+    assert metadata["wavefunctions"] == []
+    for key, matrix in zero_densities.items():
+        np.testing.assert_array_equal(densities.matrices[key], matrix)
+
+    with pytest.raises(
+        ArtifactError,
+        match="written with the replay backend, but the dimer's backend is psi4",
+    ):
+        densities.check(dimer=matched_psi4_dimer)
+    with pytest.raises(KeyError, match="No wavefunction of monomer 'A'"):
+        densities.wavefunction_data("A")
+    with pytest.raises(
+        NotImplementedError, match="needs the psi4 backend, but this one is replay"
+    ):
+        densities.wavefunction("A")
+
+
+def test_calc_densities_saves_a_replay_bundle(replay_dimer, zero_densities, tmp_path):
+    with no_psi4_calls():
         calc_densities(replay_dimer, save_matrices=True, matrices_dir=str(tmp_path))
+
+    densities = load_densities(tmp_path, replay_dimer)
+    assert densities.backend == "replay"
+    assert list(densities.matrices) == list(zero_densities)
 
 
 def test_npy_matrices_need_psi4(replay_dimer, zero_densities, tmp_path):
