@@ -48,7 +48,6 @@ density_file_names
 """
 
 import datetime
-import hashlib
 import json
 import os
 from collections.abc import Iterable, Mapping
@@ -58,6 +57,8 @@ import numpy as np
 import psi4
 
 from ._version import __version__
+from .backends.psi4_backend import wavefunction_from_data
+from .backends.psi4_basis import basis_fingerprint
 from .checks import check_symmetric
 from .fragments import DimerFragments, parse_fragments
 from .options import get_propsapt_options
@@ -174,17 +175,12 @@ class DensitySet:
             psi4.core.Wavefunction: The monomer wavefunction.
         """
 
-        data = self.wavefunction_data(monomer)
-        try:
-            return psi4.core.Wavefunction.from_file(data)
-        except Exception as err:  # Psi4 and QCDB raise their own exception types
-            raise RuntimeError(
-                f"Psi4 could not rebuild the wavefunction of monomer {monomer} from "
-                f"'{self.path}' (orbital basis {data['string']['basisname']!r}, "
-                f"{self.metadata['basis']['blend']!r}): {err}. A basis set from "
-                "per-element overrides or a basis set directory has to be made available "
-                "to Psi4 first; `wavefunction_data` needs no basis set."
-            ) from err
+        return wavefunction_from_data(
+            self.wavefunction_data(monomer),
+            f"monomer {monomer} from '{self.path}' "
+            f"({self.metadata['basis'].get('blend')!r}; `wavefunction_data` needs no "
+            "basis set)",
+        )
 
     def check(
         self,
@@ -263,7 +259,7 @@ def artifact_metadata(dimer) -> dict:
             "grac_A": dimer.grac_A,
             "grac_B": dimer.grac_B,
         },
-        "basis": _basis_fingerprint(dimer.dimer_wfn.basisset()),
+        "basis": basis_fingerprint(dimer.dimer_wfn.basisset()),
         "fitting_bases": {
             option: dimer.fitting_bases[option]
             for option in ("DF_BASIS_SCF", "DF_BASIS_SAPT")
@@ -562,45 +558,10 @@ def _read_metadata(npz, where: str) -> dict:
     return metadata
 
 
-def _basis_fingerprint(basisset: psi4.core.BasisSet) -> dict:
-    """
-    Name, size and shell structure of a basis set, with a SHA-256 digest of its shells
-    (centers, angular momenta, exponents and coefficients).
-    """
-
-    digest = hashlib.sha256()
-    digest.update(f"puream={int(basisset.has_puream())}".encode())
-
-    shells = []
-    for index in range(basisset.nshell()):
-        shell = basisset.shell(index)
-        center = basisset.shell_to_center(index)
-        nprimitive = shell.nprimitive
-        shells.append([center, shell.am, nprimitive])
-
-        digest.update(np.array([center, shell.am, nprimitive], dtype="<i8").tobytes())
-        digest.update(
-            np.array(
-                [shell.exp(k) for k in range(nprimitive)]
-                + [shell.original_coef(k) for k in range(nprimitive)],
-                dtype="<f8",
-            ).tobytes()
-        )
-
-    return {
-        "name": basisset.name(),
-        "blend": basisset.blend(),
-        "puream": bool(basisset.has_puream()),
-        "nbf": basisset.nbf(),
-        "shells": shells,
-        "sha256": digest.hexdigest(),
-    }
-
-
 def _check_basis(recorded: Mapping, basisset: psi4.core.BasisSet, where: str):
     """Raises `ArtifactError` if a basis set differs from the recorded fingerprint."""
 
-    actual = _basis_fingerprint(basisset)
+    actual = basis_fingerprint(basisset)
 
     for key in ("nbf", "puream", "shells", "sha256"):
         if recorded.get(key) == actual[key]:
