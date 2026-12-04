@@ -19,11 +19,13 @@ import numpy as np
 import psi4
 
 from ._version import __version__
+from .backends.base import require_backend
 from .backends.psi4_backend import Psi4Backend
 from .basis_overrides import apply_basis_overrides
 from .config import RunConfig, load_config, resolve_config
 from .densities import calc_densities
 from .fragments import parse_fragments
+from .log import install_handler
 from .molecule import Dimer
 from .options import reset_propsapt_options, set_propsapt_options
 from .properties import calc_property
@@ -55,6 +57,7 @@ def setup_psi4(config: RunConfig, output_file: str) -> list[str]:
     reset_propsapt_options()
 
     psi4.core.set_output_file(prepare_path(output_file), False)
+    install_handler(Psi4Backend.log_handler())  # propSAPT's records go there too
     psi4.set_memory(int(config.memory_gb * 1e9))
     psi4.set_num_threads(config.threads)
 
@@ -114,8 +117,10 @@ def build_dimer(config: RunConfig, geometry: str) -> Dimer:
 def _task_monomer_references(
     dimer: Dimer, config: RunConfig, out_dir: Path, settings: dict
 ):
-    """Saves the monomer densities as cubes and the monomer wavefunctions as .fchk files."""
+    """Saves the monomer densities as cubes and the monomer wavefunctions as .fchk files,
+    of Psi4's wavefunctions."""
 
+    require_backend(dimer.backend.name, "psi4", "The monomer references")
     tag = config.method_tag
     written = []
 

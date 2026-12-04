@@ -9,6 +9,11 @@ The analysis of AO matrices (`prop_sapt.evaluate`, `prop_sapt.partition`,
 `prop_sapt.cubes`, `prop_sapt.forces`) needs no calculation, only a basis set on its
 atoms: an `AOBasis`, which a backend gives as its `basis`.
 
+What a backend saves is its own: density bundles record its `name`, its `metadata`,
+its `basis_fingerprint` and its `wavefunction_data`, each in the backend's own form, and
+are read with the same backend. Features only one backend supports check for it with
+`require_backend`.
+
 Conventions every backend follows, where the arrays enter or leave propSAPT:
 
 - AO arrays are in the dimer basis set, monomer ghosts and extra fragments included,
@@ -22,6 +27,7 @@ Conventions every backend follows, where the arrays enter or leave propSAPT:
   factor works, e.g. ``J^(-1/2) (P|pq)`` or a Cholesky one.
 """
 
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
@@ -259,6 +265,10 @@ class Backend(ABC):
         ValueError: If the reference is not supported, or the arrays are inconsistent.
     """
 
+    #: The backend's name, e.g. "psi4", recorded in what it saves: results are read with
+    #: the backend that made them. None for a backend that cannot save.
+    name: str | None = None
+
     def __init__(
         self,
         *,
@@ -330,6 +340,54 @@ class Backend(ABC):
             f"{type(self).__name__} has no `basis`, which the analysis of AO matrices "
             "(cubes, values at points, fragment operators) needs."
         )
+
+    def metadata(self) -> dict:
+        """
+        The code's version and the settings of the calculation, recorded in density
+        bundles with the backend's `name`, in the backend's own form.
+
+        Returns:
+            dict: JSON-serialisable entries, at least "version". By default the version
+                alone, None.
+        """
+
+        return {"version": None}
+
+    def basis_fingerprint(self) -> dict:
+        """
+        The dimer basis set as recorded in density bundles, to check a bundle against a
+        dimer of the same backend.
+
+        Returns:
+            dict: JSON-serialisable entries, at least "nbf", the number of basis
+                functions, and "sha256", a digest of the basis set; a bundle matches a
+                dimer if both are equal. Other entries describe the basis set.
+
+        Raises:
+            NotImplementedError: If the backend has none, as by default; it cannot save
+                bundles then.
+        """
+
+        raise NotImplementedError(
+            f"{type(self).__name__} has no `basis_fingerprint`, which density bundles "
+            "record."
+        )
+
+    def wavefunction_data(self, monomer: str) -> dict | None:
+        """
+        A monomer's SCF wavefunction as stored in density bundles, in the backend's own
+        form, which the same backend reads back.
+
+        Args:
+            monomer (str): "A" or "B".
+
+        Returns:
+            dict | None: A tree of dicts, lists and tuples of arrays, numbers, strings
+                and None (see `prop_sapt.artifacts`), or None, the default, to store no
+                wavefunction.
+        """
+
+        return None
 
     @abstractmethod
     def compute_jk(
@@ -429,6 +487,34 @@ class Backend(ABC):
         own timings either way. By default, a context that does nothing."""
 
         return nullcontext()
+
+    @classmethod
+    def log_handler(cls) -> logging.Handler | None:
+        """A handler for the records of the `prop_sapt` logger, e.g. into the code's
+        own output, installed (once) when a calculation with the backend starts, see
+        `prop_sapt.log`. None, the default, leaves them to Python's logging."""
+
+        return None
+
+
+def require_backend(actual: str | None, required: str, feature: str) -> None:
+    """
+    Check that something made by backend `actual` (a dimer's, a bundle's) can be used by
+    a feature that only backend `required` supports.
+
+    Args:
+        actual (str | None): Name of the backend, see `Backend.name`.
+        required (str): Name of the backend the feature needs, e.g. "psi4".
+        feature (str): What needs it, e.g. "TREXIO export".
+
+    Raises:
+        NotImplementedError: If the backends differ.
+    """
+
+    if actual != required:
+        raise NotImplementedError(
+            f"{feature} needs the {required} backend, but this one is {actual}."
+        )
 
 
 def _shape(array: np.ndarray, ndim: int, name: str) -> tuple[int, ...]:

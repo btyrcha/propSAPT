@@ -111,22 +111,30 @@ def test_round_trip(prepare_dimer, matrices, bundle):
     assert densities.fragments == prepare_dimer.fragments
     assert densities.path == bundle
 
+    assert densities.backend == "psi4"
     metadata = densities.metadata
-    assert metadata["format_version"] == FORMAT_VERSION
+    assert metadata["format_version"] == FORMAT_VERSION == 2
     assert metadata["prop_sapt_version"] == __version__
     for key, value in CONVENTIONS.items():
         assert metadata[key] == value
+    assert metadata["ao_order"] == "psi4"
     assert metadata["method"] == {
         "reference": "RHF",
         "functional": None,
         "grac_A": None,
         "grac_B": None,
     }
+    assert metadata["basis"] == prepare_dimer.backend.basis_fingerprint()
     assert metadata["basis"]["nbf"] == prepare_dimer.nbf
     assert metadata["basis"]["blend"] == "AUG-CC-PVTZ"
-    assert metadata["fitting_bases"]["DF_BASIS_SAPT"] == "AUG-CC-PVQZ-RI"
-    assert set(metadata["fitting_bases"]["DF_BASIS_SCF"].split(" + ")) == JKFIT_BLEND
-    assert metadata["psi4_options"]["SCF_TYPE"] == "DIRECT"
+    backend = metadata["backend"]
+    assert list(backend) == ["name", "version", "options", "fitting_bases"]
+    assert backend["name"] == "psi4"
+    assert backend["version"] == psi4.__version__
+    assert backend["fitting_bases"]["DF_BASIS_SAPT"] == "AUG-CC-PVQZ-RI"
+    assert set(backend["fitting_bases"]["DF_BASIS_SCF"].split(" + ")) == JKFIT_BLEND
+    assert backend["options"]["SCF_TYPE"] == "DIRECT"
+    assert not {"psi4_version", "psi4_options", "fitting_bases"} & set(metadata)
     assert metadata["geometry_input"] == HE_H2
     assert metadata["wavefunctions"] == ["A", "B"]
 
@@ -155,14 +163,15 @@ def test_records_the_settings_the_dimer_was_built_with(
 
     metadata = load_densities(path).metadata
     assert metadata["basis"]["blend"] == "AUG-CC-PVTZ"
-    assert metadata["fitting_bases"]["DF_BASIS_SAPT"] == "AUG-CC-PVQZ-RI"
-    assert set(metadata["fitting_bases"]["DF_BASIS_SCF"].split(" + ")) == JKFIT_BLEND
+    backend = metadata["backend"]
+    assert backend["fitting_bases"]["DF_BASIS_SAPT"] == "AUG-CC-PVQZ-RI"
+    assert set(backend["fitting_bases"]["DF_BASIS_SCF"].split(" + ")) == JKFIT_BLEND
     for option, value in {
         "BASIS": "AUG-CC-PVTZ",
         "DF_BASIS_SAPT": "AUG-CC-PVQZ-RI",
         "SCF_TYPE": "DIRECT",
     }.items():
-        assert metadata["psi4_options"][option] == value
+        assert backend["options"][option] == value
 
 
 def test_directory_and_suffix(prepare_dimer, matrices, tmp_path):
@@ -278,8 +287,92 @@ def test_checks_against_dimer_geometry_and_basis(prepare_dimer, bundle):
     load_densities(bundle, geometry=shifted, atol=1.0e-3)
 
     other_basis = psi4.core.BasisSet.build(prepare_dimer.dimer, "ORBITAL", "CC-PVDZ")
-    with pytest.raises(ArtifactError, match="'AUG-CC-PVTZ' vs expected 'CC-PVDZ'"):
+    with pytest.raises(
+        ArtifactError, match="nbf differs: .*blend 'AUG-CC-PVTZ' vs 'CC-PVDZ'"
+    ):
         load_densities(bundle, basisset=other_basis)
+
+
+def test_basis_mismatch_names_the_first_difference(prepare_dimer, bundle):
+    """The number of functions and the digest decide; the message names the first other
+    entry that differs, a list by its first differing item."""
+
+    recorded = load_densities(bundle).metadata["basis"]
+
+    shells = [list(shell) for shell in recorded["shells"]]
+    shells[3][2] += 1
+    _rewrite(
+        bundle,
+        metadata_changes={"basis": {**recorded, "shells": shells, "sha256": "0"}},
+    )
+    with pytest.raises(ArtifactError, match=r"shells differ from item 3 on"):
+        load_densities(bundle, prepare_dimer)
+
+    _rewrite(bundle, metadata_changes={"basis": {**recorded, "sha256": "0"}})
+    with pytest.raises(ArtifactError, match="the digests differ"):
+        load_densities(bundle, prepare_dimer)
+
+    # names alone do not decide
+    _rewrite(bundle, metadata_changes={"basis": {**recorded, "blend": "MY-BASIS"}})
+    load_densities(bundle, prepare_dimer)
+
+
+def _as_version_1(path):
+    """Rewrites a Psi4 bundle of format version 2 into the layout of version 1, which
+    did not record the backend."""
+
+    with np.load(path, allow_pickle=False) as npz:
+        metadata = json.loads(npz["metadata"].item())
+    backend = metadata.pop("backend")
+    metadata.update(
+        format_version=1,
+        psi4_version=backend["version"],
+        psi4_options=backend["options"],
+        fitting_bases=backend["fitting_bases"],
+    )
+    _rewrite(path, replace={"metadata": np.array(json.dumps(metadata))})
+
+
+def test_reads_format_version_1(prepare_dimer, bundle):
+    """Bundles of format version 1 are Psi4's, and are checked as before."""
+
+    _as_version_1(bundle)
+    densities = load_densities(bundle, prepare_dimer)
+
+    assert densities.metadata["format_version"] == 1
+    assert densities.backend == "psi4"
+    load_densities(bundle, basisset=prepare_dimer.dimer_wfn.basisset())
+    np.testing.assert_array_equal(
+        densities.wavefunction("A").Ca(), prepare_dimer.wfnA.Ca()
+    )
+
+
+def test_bundle_of_another_backend(prepare_dimer, bundle):
+    """A bundle belongs to its backend: its matrices and metadata load without it, but
+    a dimer or a basis set of another backend does not check it, and only Psi4's
+    wavefunctions are rebuilt."""
+
+    _rewrite(
+        bundle, metadata_changes={"backend": {"name": "other"}, "ao_order": "other"}
+    )
+
+    densities = load_densities(bundle)
+    assert densities.backend == "other"
+    assert (
+        densities.wavefunction_data("A")["matrix"]["Ca"].shape[0] == prepare_dimer.nbf
+    )
+
+    with pytest.raises(
+        ArtifactError,
+        match="written with the other backend, but the dimer's backend is psi4",
+    ):
+        load_densities(bundle, prepare_dimer)
+    with pytest.raises(ArtifactError, match="cannot be checked against a Psi4 basis"):
+        load_densities(bundle, basisset=prepare_dimer.dimer_wfn.basisset())
+    with pytest.raises(
+        NotImplementedError, match="needs the psi4 backend, but this one is other"
+    ):
+        densities.wavefunction("A")
 
 
 def test_rejects_non_bundles(tmp_path):
@@ -302,6 +395,9 @@ def test_rejects_non_bundles(tmp_path):
         ({"format_version": "1"}, "invalid format version"),
         ({"spin": "total"}, "unknown convention spin='total'"),
         ({"ao_order": "cca"}, "unknown convention ao_order"),
+        ({"ao_order": "other"}, "expected that of its backend, 'psi4'"),
+        ({"backend": None}, "no valid 'backend' metadata entry"),
+        ({"backend": {"version": "1.0"}}, "no valid 'backend' metadata entry"),
         ({"total_density_factor": 1}, "unknown convention total_density_factor"),
         ({"components": None, "matrices": ["pol_A"]}, "unlisted"),
         ({"geometry": {"units": "angstrom"}}, "invalid geometry metadata"),

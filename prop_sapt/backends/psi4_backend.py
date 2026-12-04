@@ -8,7 +8,8 @@ decide the calculation: `BASIS`, `DF_BASIS_SAPT`, `DF_BASIS_SCF`, `SCF_TYPE`, th
 convergence thresholds, and Psi4's memory (`psi4.set_memory`).
 
 `Psi4OutputHandler` writes the records of the `prop_sapt` logger into Psi4's output
-file, see `prop_sapt.log`.
+file, see `prop_sapt.log`. Density bundles of a Psi4 dimer hold the monomer
+wavefunctions as `Wavefunction.to_file()` data, which `wavefunction_from_data` rebuilds.
 """
 
 import logging
@@ -25,8 +26,9 @@ import psi4
 from psi4.driver.p4util import message_box, OptionsState, OptionsStateCM
 
 from ..fragments import DimerFragments
+from ..log import install_handler
 from .base import MONOMERS, Backend, MonomerReference, check_reference
-from .psi4_basis import Psi4Basis
+from .psi4_basis import Psi4Basis, basis_fingerprint
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +124,37 @@ def warn_of_ecps(basisset: psi4.core.BasisSet, stacklevel: int = 2):
     logger.warning(message)
 
 
+def wavefunction_from_data(data: dict, where: str) -> psi4.core.Wavefunction:
+    """
+    A wavefunction rebuilt with Psi4's `Wavefunction.from_file` from the data of
+    `Psi4Backend.wavefunction_data`, e.g. read back from a density bundle.
+
+    Psi4 builds the orbital basis set by its name, so a basis set given by per-element
+    overrides or read from a basis set directory has to be available to Psi4 in the
+    current session.
+
+    Args:
+        data (dict): The data, as `Wavefunction.to_file()` gives it.
+        where (str): Whose wavefunction it is, for the error message, e.g.
+            "monomer A from 'densities.npz'".
+
+    Raises:
+        RuntimeError: If Psi4 cannot rebuild the wavefunction, e.g. its basis set.
+
+    Returns:
+        psi4.core.Wavefunction: The wavefunction.
+    """
+
+    try:
+        return psi4.core.Wavefunction.from_file(data)
+    except Exception as err:  # Psi4 and QCDB raise their own exception types
+        raise RuntimeError(
+            f"Psi4 could not rebuild the wavefunction of {where} (orbital basis "
+            f"{data['string']['basisname']!r}): {err}. A basis set from per-element "
+            "overrides or a basis set directory has to be made available to Psi4 first."
+        ) from err
+
+
 class Psi4OutputFormatter(logging.Formatter):
     """The message alone, after its level ("Warning: ...") for warnings and errors."""
 
@@ -134,11 +167,12 @@ class Psi4OutputFormatter(logging.Formatter):
 
 
 class Psi4OutputHandler(logging.Handler):
-    """Writes each log record into Psi4's output file, ended by a newline. `prop_sapt.log`
-    gives it the records of the `prop_sapt` logger."""
+    """Writes each log record into Psi4's output file, ended by a newline. Installed on
+    the `prop_sapt` logger when a Psi4 calculation starts, see `prop_sapt.log`."""
 
-    # marks the handler of this module across reloads, which create a new class
-    _prop_sapt_psi4_output = True
+    # the kind of handler, which `install_handler` adds once, also across reloads of
+    # this module, which create a new class
+    _prop_sapt_output = "psi4"
 
     def __init__(self, level: int = logging.NOTSET):
         super().__init__(level)
@@ -194,6 +228,8 @@ class Psi4Backend(Backend):
             monomer is not a singlet; all before any SCF is run.
     """
 
+    name = "psi4"
+
     def __init__(
         self,
         geometry: str,
@@ -206,6 +242,7 @@ class Psi4Backend(Backend):
     ):
 
         tstart_backend = time.time()
+        install_handler(self.log_handler())
 
         # create Psi4 Molecule object
         dimer = psi4.geometry(geometry)
@@ -393,6 +430,32 @@ class Psi4Backend(Backend):
 
         return Psi4Basis(self.basisset)
 
+    def metadata(self) -> dict:
+        """Psi4's version, the options changed from their defaults when the dimer was
+        built, and the fitting basis sets, see `Backend.metadata`."""
+
+        return {
+            "version": psi4.__version__,
+            "options": self.psi4_options,
+            "fitting_bases": {
+                option: self.fitting_bases[option]
+                for option in ("DF_BASIS_SCF", "DF_BASIS_SAPT")
+            },
+        }
+
+    def basis_fingerprint(self) -> dict:
+        """The dimer basis set's name, size and shells, with a digest of them, see
+        `Backend.basis_fingerprint` and
+        `prop_sapt.backends.psi4_basis.basis_fingerprint`."""
+
+        return basis_fingerprint(self.basisset)
+
+    def wavefunction_data(self, monomer: str) -> dict:
+        """The monomer's SCF wavefunction as `Wavefunction.to_file()` gives it, which
+        `wavefunction_from_data` rebuilds, see `Backend.wavefunction_data`."""
+
+        return self.wavefunctions[monomer].to_file()
+
     def compute_jk(
         self, lefts: Sequence[np.ndarray], rights: Sequence[np.ndarray]
     ) -> tuple[list[np.ndarray], list[np.ndarray]]:
@@ -548,3 +611,10 @@ class Psi4Backend(Backend):
         # no tstop for a calculation that raised, as before propSAPT had backends
         yield
         psi4.core.tstop()
+
+    @classmethod
+    def log_handler(cls) -> Psi4OutputHandler:
+        """A handler writing the `prop_sapt` records into Psi4's output file, see
+        `Backend.log_handler`."""
+
+        return Psi4OutputHandler()

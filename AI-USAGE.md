@@ -183,3 +183,7 @@ The short version, for disclosures; the log below has the detail.
 ### 2026-12-02
 
 - Added a pre-commit configuration (`.pre-commit-config.yaml`), adapted from a suggested setup after reviewing it against the repository.
+
+### 2026-12-04
+
+- Backend step 1.5b, saving: the backend installs its log handler when a calculation starts, density bundles (format version 2) record the backend that made them and are checked against it, and the Psi4-only outputs (TREXIO, `.npy` matrices, natural orbitals of a bundle, the runner's monomer references) raise a clear error for another backend, with tests on the replay test double.

@@ -2,6 +2,8 @@
 its operations against Psi4's on the same fitted integrals, and the calculations of a
 dimer on it, which call nothing in Psi4, and what still needs a Psi4 backend."""
 
+import logging
+import warnings
 from types import SimpleNamespace
 
 import numpy as np
@@ -14,10 +16,15 @@ from prop_sapt import (
     calc_densities,
     calc_property,
     calc_sapt_energy,
+    density_natural_orbitals,
     densities,
     export_trexio,
+    load_densities,
     runner,
 )
+from prop_sapt.artifacts import ArtifactError
+from prop_sapt.backends.psi4_backend import Psi4Backend
+from prop_sapt.log import install_handler
 
 from .replay_backend import ReplayBackend, no_psi4_calls
 from .test_trexio_export import needs_trexio
@@ -213,9 +220,13 @@ def test_densities_match_psi4(results):
 
 
 def test_no_psi4_calls_blocks_psi4():
-    """The guard of the calculations above blocks Psi4's functions and classes, but
-    `print_out`, and gives them back afterwards."""
+    """The guard of the calculations above blocks Psi4's functions and classes,
+    `print_out` included, takes the Psi4 backend's log handler off the `prop_sapt`
+    logger, so that a record goes nowhere near Psi4, and gives all back afterwards."""
 
+    logger = logging.getLogger("prop_sapt")
+    install_handler(Psi4Backend.log_handler())
+    handlers = list(logger.handlers)
     get_option = psi4.core.get_global_option
     with no_psi4_calls():
         with pytest.raises(AssertionError, match="called psi4.core.get_global_option"):
@@ -224,9 +235,12 @@ def test_no_psi4_calls_blocks_psi4():
             psi4.core.Matrix(2, 2)
         with pytest.raises(AssertionError, match="called psi4.energy"):
             psi4.energy("scf")
-        psi4.core.print_out("")
+        with pytest.raises(AssertionError, match="called psi4.core.print_out"):
+            psi4.core.print_out("")
+        logger.info("not into Psi4's output file")
 
     assert psi4.core.get_global_option is get_option
+    assert logger.handlers == handlers
 
 
 def test_record_rejects_rks():
@@ -249,10 +263,9 @@ def test_no_cpscf_jk_objects(replay_dimer):
     assert replay_dimer._cpscf_key is None
 
 
-# What still reads Psi4 objects of the dimer: the saving paths below, which step 1.5 of
-# the backend work moves onto the backend. Until then each fails with the error of the
-# dimer's Psi4 attributes.
-PSI4_BACKEND_ERROR = "belongs to the Psi4 backend, but this dimer's backend is Replay"
+# The Psi4-only extras: each raises this error for a dimer or a bundle of another
+# backend, before any work.
+PSI4_ONLY = "needs the psi4 backend, but this one is replay"
 
 
 @pytest.fixture
@@ -270,32 +283,85 @@ def zero_densities(replay_dimer, monkeypatch):
     return {key: np.zeros((nbf, nbf)) for key in ["pol_A", "pol_B", "pol"]}
 
 
-def test_bundle_metadata_needs_psi4(replay_dimer, zero_densities, tmp_path):
-    """The bundles record the Psi4 basis set and options."""
+def test_bundles_of_the_replay_backend(
+    replay_dimer, matched_psi4_dimer, zero_densities, tmp_path
+):
+    """A replay dimer saves bundles without calling Psi4: they record the replay backend
+    and the fingerprint of the recorded basis set, and hold no wavefunctions. They load
+    without any backend, and check against dimers of the replay backend only."""
 
-    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
-        artifacts.artifact_metadata(replay_dimer)
-    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
-        artifacts.save_densities(
+    with no_psi4_calls():
+        path = artifacts.save_densities(
             tmp_path / "densities.npz", zero_densities, replay_dimer
         )
-    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
+        densities = load_densities(path, replay_dimer)
+
+    metadata = densities.metadata
+    assert densities.backend == "replay"
+    assert metadata["backend"] == {"name": "replay", "version": None}
+    assert metadata["ao_order"] == "replay"
+    assert metadata["basis"] == matched_psi4_dimer.backend.basis_fingerprint()
+    assert metadata["wavefunctions"] == []
+    for key, matrix in zero_densities.items():
+        np.testing.assert_array_equal(densities.matrices[key], matrix)
+
+    with pytest.raises(
+        ArtifactError,
+        match="written with the replay backend, but the dimer's backend is psi4",
+    ):
+        densities.check(dimer=matched_psi4_dimer)
+    with pytest.raises(KeyError, match="No wavefunction of monomer 'A'"):
+        densities.wavefunction_data("A")
+    with pytest.raises(
+        NotImplementedError, match="needs the psi4 backend, but this one is replay"
+    ):
+        densities.wavefunction("A")
+
+
+def test_calc_densities_saves_a_replay_bundle(replay_dimer, zero_densities, tmp_path):
+    with no_psi4_calls():
         calc_densities(replay_dimer, save_matrices=True, matrices_dir=str(tmp_path))
 
+    densities = load_densities(tmp_path, replay_dimer)
+    assert densities.backend == "replay"
+    assert list(densities.matrices) == list(zero_densities)
 
-def test_npy_matrices_need_psi4(replay_dimer, zero_densities, tmp_path):
-    """The deprecated .npy files come with the monomer wavefunctions of Psi4."""
 
-    with (
-        pytest.warns(FutureWarning),
-        pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR),
-    ):
-        calc_densities(
-            replay_dimer,
-            save_matrices=True,
-            matrices_dir=str(tmp_path),
-            matrix_format="npy",
-        )
+@pytest.fixture
+def no_densities(monkeypatch):
+    """`calc_densities` failing if it calculates any density matrix."""
+
+    def calculate(dimer, monomer, orbital_basis):
+        raise AssertionError("calculated a density matrix")
+
+    monkeypatch.setattr(densities, "calc_density_matrix", calculate)
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"save_matrices": True, "matrix_format": "npy"},
+        pytest.param({"save_trexio": True}, marks=needs_trexio),
+    ],
+    ids=["npy", "trexio"],
+)
+def test_psi4_only_outputs_fail_before_the_calculation(
+    replay_dimer, no_densities, tmp_path, settings
+):
+    """The deprecated .npy files come with Psi4's wavefunction files, and the TREXIO
+    files take Psi4's basis set."""
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FutureWarning)  # matrix_format="npy"
+        with pytest.raises(NotImplementedError, match=PSI4_ONLY):
+            calc_densities(
+                replay_dimer,
+                matrices_dir=str(tmp_path),
+                trexio_dir=str(tmp_path),
+                **settings,
+            )
+
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize(
@@ -307,13 +373,44 @@ def test_runner_monomer_references_need_psi4(replay_dimer, tmp_path, settings):
     """The runner's monomer cubes and .fchk files are of the Psi4 wavefunctions."""
 
     config = SimpleNamespace(method_tag="hf", reference="RHF")
-    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
+    with pytest.raises(
+        NotImplementedError, match="The monomer references " + PSI4_ONLY
+    ):
         runner._task_monomer_references(replay_dimer, config, tmp_path, settings)
 
 
-@needs_trexio
-def test_trexio_export_needs_psi4(replay_dimer, zero_densities, tmp_path):
-    """The TREXIO files take the basis set of Psi4's."""
+@pytest.fixture
+def replay_bundle(replay_dimer, zero_densities, tmp_path):
+    """A bundle of zero densities of the replay dimer."""
 
-    with pytest.raises(AttributeError, match=PSI4_BACKEND_ERROR):
-        export_trexio(zero_densities, tmp_path, dimer=replay_dimer)
+    return load_densities(
+        artifacts.save_densities(
+            tmp_path / "densities.npz", zero_densities, replay_dimer
+        )
+    )
+
+
+@needs_trexio
+def test_trexio_export_needs_psi4(
+    replay_dimer, zero_densities, replay_bundle, tmp_path
+):
+    """The TREXIO files take Psi4's basis set, of the dimer or rebuilt from the bundle."""
+
+    for densities, dimer in [(zero_densities, replay_dimer), (replay_bundle, None)]:
+        with pytest.raises(NotImplementedError, match="TREXIO export " + PSI4_ONLY):
+            export_trexio(densities, tmp_path / "trexio", dimer=dimer)
+
+    assert not (tmp_path / "trexio").exists()
+
+
+def test_natural_orbitals_of_a_bundle_need_psi4(
+    replay_dimer, zero_densities, replay_bundle
+):
+    """A bundle's orbitals are read from Psi4's wavefunction data; with the dimer, the
+    replay backend's own orbitals give the natural orbitals."""
+
+    with pytest.raises(NotImplementedError, match="Natural orbitals of a bundle"):
+        density_natural_orbitals(replay_bundle)
+
+    orbitals = density_natural_orbitals(zero_densities, replay_dimer)
+    assert set(orbitals) == set(zero_densities)
