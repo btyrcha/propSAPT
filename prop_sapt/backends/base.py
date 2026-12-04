@@ -22,6 +22,7 @@ Conventions every backend follows, where the arrays enter or leave propSAPT:
   factor works, e.g. ``J^(-1/2) (P|pq)`` or a Cholesky one.
 """
 
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
@@ -429,6 +430,14 @@ class Backend(ABC):
         own timings either way. By default, a context that does nothing."""
 
         return nullcontext()
+
+    @classmethod
+    def log_handler(cls) -> logging.Handler | None:
+        """A handler for the records of the `prop_sapt` logger, e.g. into the code's
+        own output, installed (once) when a calculation with the backend starts, see
+        `prop_sapt.log`. None, the default, leaves them to Python's logging."""
+
+        return None
 
 
 def _shape(array: np.ndarray, ndim: int, name: str) -> tuple[int, ...]:

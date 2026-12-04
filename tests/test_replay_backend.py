@@ -2,6 +2,7 @@
 its operations against Psi4's on the same fitted integrals, and the calculations of a
 dimer on it, which call nothing in Psi4, and what still needs a Psi4 backend."""
 
+import logging
 from types import SimpleNamespace
 
 import numpy as np
@@ -18,6 +19,8 @@ from prop_sapt import (
     export_trexio,
     runner,
 )
+from prop_sapt.backends.psi4_backend import Psi4Backend
+from prop_sapt.log import install_handler
 
 from .replay_backend import ReplayBackend, no_psi4_calls
 from .test_trexio_export import needs_trexio
@@ -213,9 +216,13 @@ def test_densities_match_psi4(results):
 
 
 def test_no_psi4_calls_blocks_psi4():
-    """The guard of the calculations above blocks Psi4's functions and classes, but
-    `print_out`, and gives them back afterwards."""
+    """The guard of the calculations above blocks Psi4's functions and classes,
+    `print_out` included, takes the Psi4 backend's log handler off the `prop_sapt`
+    logger, so that a record goes nowhere near Psi4, and gives all back afterwards."""
 
+    logger = logging.getLogger("prop_sapt")
+    install_handler(Psi4Backend.log_handler())
+    handlers = list(logger.handlers)
     get_option = psi4.core.get_global_option
     with no_psi4_calls():
         with pytest.raises(AssertionError, match="called psi4.core.get_global_option"):
@@ -224,9 +231,12 @@ def test_no_psi4_calls_blocks_psi4():
             psi4.core.Matrix(2, 2)
         with pytest.raises(AssertionError, match="called psi4.energy"):
             psi4.energy("scf")
-        psi4.core.print_out("")
+        with pytest.raises(AssertionError, match="called psi4.core.print_out"):
+            psi4.core.print_out("")
+        logger.info("not into Psi4's output file")
 
     assert psi4.core.get_global_option is get_option
+    assert logger.handlers == handlers
 
 
 def test_record_rejects_rks():

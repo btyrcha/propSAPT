@@ -143,6 +143,7 @@ def _run_without_psi4(module: str, code: str = "") -> subprocess.CompletedProces
     "module",
     [
         "backends",
+        "log",
         "cpscf_solver",
         "helper_SAPT_DF",
         "options",

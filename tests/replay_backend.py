@@ -16,6 +16,7 @@ match Psi4's when Psi4 fits its own J/K in the same basis (`scf_type df` with
 """
 
 import dataclasses
+import logging
 from contextlib import contextmanager
 
 import numpy as np
@@ -166,9 +167,9 @@ def no_psi4_calls():
     Make every call into Psi4 inside the block fail with an AssertionError naming it:
     all public functions and classes of `psi4.core` and the `PSI4_DRIVER_FUNCTIONS`.
 
-    `psi4.core.print_out` is left alone: the log handler of `prop_sapt.log` writes every
-    record of the `prop_sapt` logger through it, whatever the dimer's backend, which is
-    the one call into Psi4 that stays until another real backend exists.
+    `psi4.core.print_out` included: the Psi4 backend's log handler, installed once a
+    Psi4 dimer has been built in the session, is taken off the `prop_sapt` logger for
+    the block, as a dimer of another backend never installs it.
     """
 
     def tripwire(name):
@@ -178,8 +179,18 @@ def no_psi4_calls():
         return call
 
     with pytest.MonkeyPatch.context() as patch:
+        logger = logging.getLogger("prop_sapt")
+        patch.setattr(
+            logger,
+            "handlers",
+            [
+                h
+                for h in logger.handlers
+                if getattr(h, "_prop_sapt_output", None) != "psi4"
+            ],
+        )
         for name in dir(psi4.core):
-            if name.startswith("_") or name == "print_out":
+            if name.startswith("_"):
                 continue
             if callable(getattr(psi4.core, name)):
                 patch.setattr(psi4.core, name, tripwire(f"psi4.core.{name}"))

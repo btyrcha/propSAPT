@@ -25,6 +25,7 @@ import psi4
 from psi4.driver.p4util import message_box, OptionsState, OptionsStateCM
 
 from ..fragments import DimerFragments
+from ..log import install_handler
 from .base import MONOMERS, Backend, MonomerReference, check_reference
 from .psi4_basis import Psi4Basis
 
@@ -134,11 +135,12 @@ class Psi4OutputFormatter(logging.Formatter):
 
 
 class Psi4OutputHandler(logging.Handler):
-    """Writes each log record into Psi4's output file, ended by a newline. `prop_sapt.log`
-    gives it the records of the `prop_sapt` logger."""
+    """Writes each log record into Psi4's output file, ended by a newline. Installed on
+    the `prop_sapt` logger when a Psi4 calculation starts, see `prop_sapt.log`."""
 
-    # marks the handler of this module across reloads, which create a new class
-    _prop_sapt_psi4_output = True
+    # the kind of handler, which `install_handler` adds once, also across reloads of
+    # this module, which create a new class
+    _prop_sapt_output = "psi4"
 
     def __init__(self, level: int = logging.NOTSET):
         super().__init__(level)
@@ -206,6 +208,7 @@ class Psi4Backend(Backend):
     ):
 
         tstart_backend = time.time()
+        install_handler(self.log_handler())
 
         # create Psi4 Molecule object
         dimer = psi4.geometry(geometry)
@@ -548,3 +551,10 @@ class Psi4Backend(Backend):
         # no tstop for a calculation that raised, as before propSAPT had backends
         yield
         psi4.core.tstop()
+
+    @classmethod
+    def log_handler(cls) -> Psi4OutputHandler:
+        """A handler writing the `prop_sapt` records into Psi4's output file, see
+        `Backend.log_handler`."""
+
+        return Psi4OutputHandler()
