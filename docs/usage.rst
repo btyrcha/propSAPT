@@ -249,9 +249,12 @@ visualization, :file:`delta_dm_<key>.cube`. The ``Ind`` and ``Disp`` densities a
 differ from ``ind`` and ``disp`` only in case, which macOS and Windows file systems do not
 tell apart. With :python:`save_matrices=True` the matrices are saved, always in the AO
 basis, into one self-describing bundle, :file:`densities.npz`. It also holds the monomer
-wavefunctions and the metadata: the geometry and its fragments, the basis set and the
-fitting bases, the method, the Psi4 and propSAPT options, the versions, and the
-conventions. The basis sets and the Psi4 options are those the dimer was built with.
+wavefunctions and the metadata: the backend that made it (Psi4) with its version, options
+and fitting bases, the geometry and its fragments, the basis set, the method, the
+propSAPT options, the versions, and the conventions. The basis sets and the options are
+those the dimer was built with. A bundle is read with the backend that made it: its
+matrices and metadata load anywhere, but it is checked only against a dimer of that
+backend, and only Psi4's wavefunctions are rebuilt.
 With :python:`save_cubes` or :python:`save_trexio` the metadata also lists the cube and
 TREXIO files requested. They are written after the bundle, so that a failed or
 interrupted export cannot lose the matrices; a file listed may then be missing, and TREXIO
@@ -268,6 +271,7 @@ conventions and, if asked, that the matrices belong to a geometry, a dimer or a 
    rho_total = densities.total("total_A")   # both spins, 2 * rho
    densities.fragments.A.atoms              # fragment structure
    densities.metadata["basis"]["blend"]     # e.g. "AUG-CC-PVTZ"
+   densities.backend                        # "psi4"
    wfn_A = densities.wavefunction("A")      # psi4.core.Wavefunction of monomer A
 
 A bundle that does not match raises :class:`~prop_sapt.artifacts.ArtifactError`.
@@ -589,9 +593,11 @@ Output and logging
 ~~~~~~~~~~~~~~~~~~
 
 propSAPT writes its output through Python's :mod:`logging`, under the ``prop_sapt``
-logger, and by default into Psi4's output file next to Psi4's own output. Each module
-logs under its own name, e.g. ``prop_sapt.cpscf_solver`` for the CPSCF iterations, so
-the standard ``logging`` calls quiet or redirect any part of it:
+logger, and by default into Psi4's output file next to Psi4's own output, from the
+moment a Psi4 calculation starts: a :class:`~prop_sapt.Dimer`, the finite field
+functions or the runner. Anything logged before follows Python's logging defaults.
+Each module logs under its own name, e.g. ``prop_sapt.cpscf_solver`` for the CPSCF
+iterations, so the standard ``logging`` calls quiet or redirect any part of it:
 
 .. code-block:: python
 
