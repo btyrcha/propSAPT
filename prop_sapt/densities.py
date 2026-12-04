@@ -7,6 +7,7 @@ import numpy as np
 import opt_einsum as oe
 from .molecule import Dimer
 from .artifacts import DENSITIES_FILENAME, density_file_names, save_densities
+from .backends.base import require_backend
 from .checks import check_symmetric
 from .cubes import Cube
 from .trexio_export import (
@@ -119,6 +120,8 @@ def calc_densities(
 
     Raises:
         TrexioExportError: If `save_trexio` is set and trexio is not installed.
+        NotImplementedError: If `save_trexio` or ``matrix_format="npy"`` is set for a
+            dimer whose backend is not Psi4; both are checked before the calculation.
 
     Returns:
         dict[str, np.ndarray]: Density matrices keyed "<component>_A", "<component>_B"
@@ -129,8 +132,14 @@ def calc_densities(
 
     orbital_basis = orbital_basis.upper()
     matrix_format = _resolve_matrix_format(matrix_format, compress_matrices)
+    # the Psi4-only outputs, checked before the calculation
+    if save_matrices and matrix_format == "npy":
+        require_backend(
+            dimer.backend.name, "psi4", 'matrix_format="npy" (with Psi4\'s .npy files)'
+        )
     if save_trexio:
         import_trexio()  # before the calculation, which it would otherwise end
+        require_backend(dimer.backend.name, "psi4", "TREXIO export")
 
     try:
         # one CPSCF J/K object of the `cpscf_type` option for both monomers

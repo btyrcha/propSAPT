@@ -39,6 +39,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .artifacts import DensitySet
+from .backends.base import require_backend
 
 #: Largest ``|dP - C D C^T|`` allowed by `natural_orbitals`, relative to ``max|dP|``: a
 #: density change of a monomer lies in the span of its orbitals, up to round-off.
@@ -165,8 +166,9 @@ def density_natural_orbitals(
 
     Args:
         densities (Mapping[str, np.ndarray] | DensitySet): The AO matrices returned by
-            `calc_densities` (the default ``orbital_basis="AO"``), or a bundle read by
-            `prop_sapt.load_densities`, whose monomer wavefunctions give the orbitals.
+            `calc_densities` (the default ``orbital_basis="AO"``), or a Psi4 bundle read
+            by `prop_sapt.load_densities`, whose monomer wavefunctions give the
+            orbitals.
         dimer (Dimer | None, optional): The dimer of the matrices, for its orbitals and
             overlap; required with a dict of matrices, unused with a bundle.
             Defaults to None.
@@ -181,6 +183,8 @@ def density_natural_orbitals(
         KeyError: If a key, or a monomer matrix of a dimer key, is missing.
         ValueError: If a bundle has no monomer wavefunctions, or a matrix is not a density
             change of its monomer (see `natural_orbitals`).
+        NotImplementedError: If a bundle is not of the Psi4 backend, whose wavefunction
+            data give the orbitals; with a dimer, any backend's matrices work.
 
     Returns:
         dict[str, NaturalOrbitals]: Natural orbitals by key. For a dimer key, those of A
@@ -248,8 +252,10 @@ def _concatenate(sets: list[NaturalOrbitals]) -> NaturalOrbitals:
 
 
 def _bundle_orbitals(densities: DensitySet) -> tuple[dict, np.ndarray]:
-    """The monomer orbitals (``Ca``) and the AO overlap of a bundle's wavefunctions."""
+    """The monomer orbitals (``Ca``) and the AO overlap of a bundle's wavefunctions, in
+    Psi4's `Wavefunction.to_file()` data."""
 
+    require_backend(densities.backend, "psi4", "Natural orbitals of a bundle")
     missing = [m for m in _MONOMERS if m not in densities.metadata["wavefunctions"]]
     if missing:
         raise ValueError(
