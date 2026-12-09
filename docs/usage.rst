@@ -596,8 +596,11 @@ propSAPT writes its output through Python's :mod:`logging`, under the ``prop_sap
 logger, and by default into Psi4's output file next to Psi4's own output, from the
 moment a Psi4 calculation starts: a :class:`~prop_sapt.Dimer`, the finite field
 functions or the runner. Anything logged before follows Python's logging defaults.
-Each module logs under its own name, e.g. ``prop_sapt.cpscf_solver`` for the CPSCF
-iterations, so the standard ``logging`` calls quiet or redirect any part of it:
+A dimer of another backend (:meth:`~prop_sapt.Dimer.from_backend`) and the calculations
+on it send the output where that backend says instead, and a calculation on a Psi4 dimer
+sends it into Psi4's output file again. Each module logs under its own name, e.g.
+``prop_sapt.cpscf_solver`` for the CPSCF iterations, so the standard ``logging`` calls
+quiet or redirect any part of it:
 
 .. code-block:: python
 

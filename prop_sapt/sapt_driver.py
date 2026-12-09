@@ -7,6 +7,7 @@ import logging
 
 import pandas as pd
 
+from .log import into_backend_output
 from .molecule import Dimer
 from .utils import trace_memory_peak, CalcTimer, format_energy
 
@@ -68,6 +69,7 @@ def print_sapt_summary(results: pd.Series, **kwargs):
     logger.info("\n".join(lines))
 
 
+@into_backend_output
 @trace_memory_peak
 def calc_sapt_energy(dimer: Dimer, **kwargs) -> pd.Series:
     """Calculate SAPT energy for a given dimer.

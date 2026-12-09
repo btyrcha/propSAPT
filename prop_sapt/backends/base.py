@@ -491,8 +491,10 @@ class Backend(ABC):
     @classmethod
     def log_handler(cls) -> logging.Handler | None:
         """A handler for the records of the `prop_sapt` logger, e.g. into the code's
-        own output, installed (once) when a calculation with the backend starts, see
-        `prop_sapt.log`. None, the default, leaves them to Python's logging."""
+        own output, installed (once) in place of another backend's when a calculation
+        with the backend starts, see `prop_sapt.log`; its class attribute
+        ``_prop_sapt_output`` names its kind, e.g. "psi4". None, the default, leaves the
+        records to Python's logging."""
 
         return None
 

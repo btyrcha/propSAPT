@@ -57,7 +57,9 @@ requests of the private repository propSAPT was developed in before it was publi
   dimers of the same backend. Bundles written before still load.
 - propSAPT's output goes into Psi4's output file once a Psi4 calculation starts (a
   `Dimer`, the finite field functions, the runner), no longer from the import of
-  propSAPT; anything logged before follows Python's logging defaults.
+  propSAPT; anything logged before follows Python's logging defaults. A dimer of
+  another backend (`Dimer.from_backend`) and the calculations on it send it where that
+  backend says instead.
 - With a dimer of another backend (`Dimer.from_backend`), the TREXIO export,
   `matrix_format="npy"`, the natural orbitals of a bundle and the runner's monomer
   references raise a `NotImplementedError`: they need Psi4.

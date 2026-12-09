@@ -7,14 +7,23 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import psi4
 import pytest
 
 import prop_sapt.log
-from prop_sapt import Dimer, finite_field_sapt
+from prop_sapt import (
+    Dimer,
+    calc_densities,
+    calc_density_matrix,
+    calc_property,
+    calc_sapt_energy,
+    finite_field_sapt,
+)
 from prop_sapt.backends.psi4_backend import Psi4Backend, Psi4OutputHandler
 from prop_sapt.log import install_handler
+from prop_sapt.properties import calc_induced_dipole
 
 from .replay_backend import ReplayBackend
 from .test_cpscf_solver import DenseHessian, right_hand_sides, solve
@@ -59,6 +68,15 @@ def without_psi4_handler(monkeypatch):
 
 
 @pytest.fixture
+def prop_sapt_handlers(monkeypatch):
+    """The `prop_sapt` logger, whose handlers are given back after the test."""
+
+    logger = logging.getLogger("prop_sapt")
+    monkeypatch.setattr(logger, "handlers", list(logger.handlers))
+    return logger
+
+
+@pytest.fixture
 def prop_sapt_level():
     """Restores the level of the `prop_sapt` logger after a test."""
 
@@ -75,6 +93,16 @@ def _handlers():
         handler
         for handler in logging.getLogger("prop_sapt").handlers
         if getattr(handler, "_prop_sapt_output", None) == "psi4"
+    ]
+
+
+def _kinds() -> list[str]:
+    """The kinds of the backends' handlers on the `prop_sapt` logger."""
+
+    return [
+        handler._prop_sapt_output
+        for handler in logging.getLogger("prop_sapt").handlers
+        if hasattr(handler, "_prop_sapt_output")
     ]
 
 
@@ -119,13 +147,36 @@ def test_a_handler_is_installed_once(psi4_output):
         "Psi4OutputHandler", (logging.Handler,), {"_prop_sapt_output": "psi4"}
     )
     install_handler(remade())
-    install_handler(None)
     importlib.reload(prop_sapt.log)
 
     assert len(_handlers()) == 1
     assert logging.getLogger("prop_sapt").getEffectiveLevel() == logging.INFO
     logging.getLogger("prop_sapt").info("once")
     assert psi4_output().count("once") == 1
+
+
+def test_one_backends_handler_at_a_time(prop_sapt_handlers):
+    """A backend's handler takes the place of another backend's, and None (a backend
+    without one) takes them off; other handlers, e.g. the user's, stay. A handler that
+    does not name its kind is given its class's name."""
+
+    users = logging.NullHandler()
+    prop_sapt_handlers.addHandler(users)
+    install_handler(Psi4Backend.log_handler())
+
+    other = logging.NullHandler()
+    other._prop_sapt_output = "other"
+    install_handler(other)
+    assert _kinds() == ["other"]
+
+    install_handler(None)
+    assert _kinds() == []
+
+    install_handler(logging.StreamHandler())
+    install_handler(logging.StreamHandler())
+    assert _kinds() == ["logging.StreamHandler"]
+
+    assert users in prop_sapt_handlers.handlers
 
 
 #: Imports the package in a Python of its own, and fails if the `prop_sapt` logger has
@@ -187,21 +238,51 @@ class _LoggingReplay(ReplayBackend):
         return handler
 
 
-def test_from_backend_installs_its_backends_handler(
-    without_psi4_handler, matched_psi4_dimer
-):
-    """A dimer of another backend installs that backend's handler, if any, and never
-    Psi4's."""
+def test_the_handler_follows_the_dimers_backend(prop_sapt_handlers, matched_psi4_dimer):
+    """After a Psi4 calculation, a dimer of another backend takes Psi4's handler off
+    and installs its backend's, if any; a calculation on the Psi4 dimer puts Psi4's
+    back."""
 
-    replay = ReplayBackend.record(matched_psi4_dimer.backend)
-    Dimer.from_backend(replay)
-    assert without_psi4_handler.handlers == []
+    install_handler(Psi4Backend.log_handler())
+
+    Dimer.from_backend(ReplayBackend.record(matched_psi4_dimer.backend))
+    assert _kinds() == []
 
     Dimer.from_backend(_LoggingReplay.record(matched_psi4_dimer.backend))
-    assert [
-        getattr(handler, "_prop_sapt_output", None)
-        for handler in without_psi4_handler.handlers
-    ] == ["replay"]
+    assert _kinds() == ["replay"]
+
+    with pytest.raises(ValueError, match="not implemented"):
+        calc_property(matched_psi4_dimer, "no such property")
+    assert _kinds() == ["psi4"]
+
+
+class _Installed(Exception):
+    """Raised by the backend of `_probe` when its handler is asked for."""
+
+
+def _probe():
+    """Stands for a dimer whose backend raises `_Installed` for its handler."""
+
+    def log_handler():
+        raise _Installed
+
+    return SimpleNamespace(backend=SimpleNamespace(log_handler=log_handler))
+
+
+@pytest.mark.parametrize(
+    "calculation",
+    [
+        calc_sapt_energy,
+        calc_property,
+        calc_induced_dipole,
+        calc_densities,
+        calc_density_matrix,
+        Dimer.make_cube,
+    ],
+)
+def test_calculations_install_the_dimers_handler_first(calculation):
+    with pytest.raises(_Installed):
+        calculation(_probe())
 
 
 def _solver_records(caplog):

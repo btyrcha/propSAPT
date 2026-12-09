@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from pathlib import Path
 import numpy as np
 import opt_einsum as oe
+from .log import into_backend_output
 from .molecule import Dimer
 from .artifacts import DENSITIES_FILENAME, density_file_names, save_densities
 from .backends.base import require_backend
@@ -69,6 +70,7 @@ def density_mo_to_ao(
         raise ValueError(f"Invalid monomer: {monomer}")
 
 
+@into_backend_output
 def calc_densities(
     dimer: Dimer,
     orbital_basis="AO",
@@ -676,6 +678,7 @@ BATCHED_COMPONENTS = (
 )
 
 
+@into_backend_output
 @trace_memory_peak
 def calc_density_matrix(
     dimer: Dimer, monomer: str, orbital_basis="AO"

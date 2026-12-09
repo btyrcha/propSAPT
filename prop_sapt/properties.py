@@ -9,6 +9,7 @@ import pandas as pd
 import opt_einsum as oe
 
 from .cpscf_batching import solve_batched, solve_now
+from .log import into_backend_output
 from .molecule import Dimer
 from .utils import trace_memory_peak, CalcTimer
 
@@ -668,6 +669,7 @@ def _add_exch_ind2_terms(
     )
 
 
+@into_backend_output
 def calc_induced_dipole(dimer: Dimer, response: bool | str = True) -> pd.DataFrame:
     """
     Calculate interaction-induced dipole moment along X, Y and Z axes.
@@ -714,6 +716,7 @@ def calc_induced_dipole(dimer: Dimer, response: bool | str = True) -> pd.DataFra
     return results
 
 
+@into_backend_output
 @trace_memory_peak
 def calc_property(
     dimer: Dimer, prop: str | np.ndarray, response: bool | str = True, **kwargs
