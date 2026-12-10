@@ -365,6 +365,20 @@ def test_psi4_only_outputs_fail_before_the_calculation(
     assert list(tmp_path.iterdir()) == []
 
 
+def test_calc_densities_needs_psi4_before_trexio(
+    replay_dimer, no_densities, tmp_path, monkeypatch
+):
+    """Without trexio, `save_trexio` with a dimer of another backend says that the
+    export needs Psi4, not to install trexio first."""
+
+    monkeypatch.setitem(sys.modules, "trexio", None)  # trexio is not installed
+
+    with pytest.raises(NotImplementedError, match="TREXIO export " + PSI4_ONLY):
+        calc_densities(replay_dimer, save_trexio=True, trexio_dir=str(tmp_path))
+
+    assert list(tmp_path.iterdir()) == []
+
+
 @pytest.mark.parametrize(
     "attribute, value, error, message",
     [

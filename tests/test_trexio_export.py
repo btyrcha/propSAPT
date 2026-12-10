@@ -426,7 +426,7 @@ def test_calc_densities_in_the_mo_basis_saves_ao_densities(
     )
 
 
-def test_calc_densities_checks_for_trexio_first(monkeypatch):
+def test_calc_densities_checks_for_trexio_first(monkeypatch, prepare_dimer):
     """Without trexio, `save_trexio` fails before the calculation, not after it."""
 
     def calculation(*args, **kwargs):
@@ -436,7 +436,7 @@ def test_calc_densities_checks_for_trexio_first(monkeypatch):
     monkeypatch.setitem(sys.modules, "trexio", None)  # trexio is not installed
 
     with pytest.raises(TrexioExportError, match="pip install trexio"):
-        calc_densities(object(), save_trexio=True)
+        calc_densities(prepare_dimer, save_trexio=True)
 
 
 # export from a densities.npz bundle, also through `prop-sapt export trexio`

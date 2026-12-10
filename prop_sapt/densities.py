@@ -146,8 +146,10 @@ def calc_densities(
             dimer.backend.name, "psi4", 'matrix_format="npy" (with Psi4\'s .npy files)'
         )
     if save_trexio:
-        import_trexio()  # before the calculation, which it would otherwise end
+        # the backend first: another backend's user need not install trexio to learn
+        # that the export needs Psi4
         require_backend(dimer.backend.name, "psi4", "TREXIO export")
+        import_trexio()  # before the calculation, which it would otherwise end
     if save_matrices and matrix_format == "npz":
         # whether the backend can save the bundle, written before any other file
         artifact_metadata(dimer)
