@@ -253,6 +253,84 @@ def test_save_checks_matrices(prepare_dimer, tmp_path):
         save_densities(tmp_path / "bundle.npz", {"pol_A": np.eye(3)}, prepare_dimer)
 
 
+def test_save_refuses_backend_entries_json_cannot_store(
+    replay_dimer, monkeypatch, tmp_path
+):
+    """The backend's metadata and basis fingerprint are stored as they are: a value JSON
+    cannot store fails the save, naming it, instead of being stored as its string,
+    which would not load back."""
+
+    nbf = replay_dimer.nbf
+    matrices = {"pol": np.zeros((nbf, nbf))}
+    fingerprint = replay_dimer.backend.basis_fingerprint()
+
+    monkeypatch.setattr(
+        replay_dimer.backend,
+        "_basis_fingerprint",
+        {**fingerprint, "nbf": np.int64(nbf)},
+    )
+    with pytest.raises(
+        TypeError, match=r"ReplayBackend\.basis_fingerprint\(\)\['nbf'\] cannot be"
+    ):
+        save_densities(tmp_path / "a.npz", matrices, replay_dimer)
+
+    monkeypatch.setattr(replay_dimer.backend, "_basis_fingerprint", fingerprint)
+    monkeypatch.setattr(
+        replay_dimer.backend,
+        "metadata",
+        lambda: {"version": "1.0", "settings": {"cutoff": np.float32(1e-6)}},
+    )
+    with pytest.raises(
+        TypeError, match=r"ReplayBackend\.metadata\(\)\['settings'\]\['cutoff'\]"
+    ):
+        save_densities(tmp_path / "b.npz", matrices, replay_dimer)
+
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("nbf", None),
+        ("nbf", "size"),
+        ("nbf", True),
+        ("sha256", None),
+        ("sha256", ""),
+        ("sha256", 1),
+    ],
+    ids=[
+        "nbf-missing",
+        "nbf-str",
+        "nbf-bool",
+        "sha256-missing",
+        "sha256-empty",
+        "sha256-int",
+    ],
+)
+def test_save_needs_the_size_and_digest_of_the_basis(
+    replay_dimer, monkeypatch, tmp_path, key, value
+):
+    """A bundle is checked against a basis set by its number of functions, an int, and
+    its digest, a string: a backend whose fingerprint lacks either cannot save."""
+
+    nbf = replay_dimer.nbf
+    fingerprint = replay_dimer.backend.basis_fingerprint()
+    if value is None:
+        del fingerprint[key]
+    else:
+        fingerprint[key] = value
+    monkeypatch.setattr(replay_dimer.backend, "_basis_fingerprint", fingerprint)
+
+    with pytest.raises(
+        ValueError, match=rf"ReplayBackend\.basis_fingerprint\(\) should give '{key}'"
+    ):
+        save_densities(
+            tmp_path / "bundle.npz", {"pol": np.zeros((nbf, nbf))}, replay_dimer
+        )
+
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_save_warns_for_non_symmetric_matrices(prepare_dimer, matrices, tmp_path):
     """A non-symmetric matrix warns, naming it and pointing at the caller, and is
     saved anyway; loading does not check."""
@@ -448,6 +526,23 @@ def test_rejects_missing_metadata_entry(bundle):
     _rewrite(bundle, replace={"metadata": np.array(json.dumps(metadata))})
 
     with pytest.raises(ArtifactError, match="no 'basis' metadata entry"):
+        load_densities(bundle)
+
+
+@pytest.mark.parametrize(
+    "stored", [str, float, bool, None], ids=["str", "float", "bool", "missing"]
+)
+def test_rejects_a_basis_without_an_integer_nbf(bundle, stored):
+    """The number of basis functions sizes the matrices: a bundle that does not hold it
+    as an integer fails to load, naming it."""
+
+    basis = load_densities(bundle).metadata["basis"]
+    nbf = basis.pop("nbf")
+    if stored is not None:
+        basis["nbf"] = stored(nbf)
+    _rewrite(bundle, metadata_changes={"basis": basis})
+
+    with pytest.raises(ArtifactError, match="no valid 'nbf'"):
         load_densities(bundle)
 
 

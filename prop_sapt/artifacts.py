@@ -287,6 +287,9 @@ def artifact_metadata(dimer) -> dict:
     Raises:
         NotImplementedError: If the dimer's backend cannot save bundles: it has no name
             or no basis fingerprint.
+        TypeError: If the backend's metadata or basis fingerprint holds a value that
+            JSON cannot store as it is.
+        ValueError: If the basis fingerprint has no int "nbf" or no str "sha256".
 
     Returns:
         dict: JSON-serialisable metadata, without the entries describing the stored
@@ -294,10 +297,18 @@ def artifact_metadata(dimer) -> dict:
     """
 
     backend = dimer.backend
+    owner = type(backend).__name__
     if backend.name is None:
         raise NotImplementedError(
-            f"{type(backend).__name__} has no `name`, which density bundles record."
+            f"{owner} has no `name`, which density bundles record."
         )
+
+    # stored as they are, so that they load back as they were given
+    settings = backend.metadata()
+    _check_json(settings, f"{owner}.metadata()")
+    fingerprint = backend.basis_fingerprint()
+    _check_json(fingerprint, f"{owner}.basis_fingerprint()")
+    _check_fingerprint(fingerprint, f"{owner}.basis_fingerprint()")
 
     return {
         "format": DENSITIES_FORMAT,
@@ -306,9 +317,7 @@ def artifact_metadata(dimer) -> dict:
         "prop_sapt_version": __version__,
         "backend": {
             "name": backend.name,
-            **{
-                key: value for key, value in backend.metadata().items() if key != "name"
-            },
+            **{key: value for key, value in settings.items() if key != "name"},
         },
         **CONVENTIONS,
         "ao_order": backend.name,
@@ -318,7 +327,7 @@ def artifact_metadata(dimer) -> dict:
             "grac_A": dimer.grac_A,
             "grac_B": dimer.grac_B,
         },
-        "basis": backend.basis_fingerprint(),
+        "basis": fingerprint,
         "propsapt_options": get_propsapt_options(),
         "geometry": dimer.fragments.to_dict(),
         "geometry_input": dimer.geometry,
@@ -348,7 +357,12 @@ def save_densities(
             Defaults to True.
 
     Raises:
-        ValueError: If a matrix is not (nbf, nbf), or `metadata` repeats an entry.
+        ValueError: If a matrix is not (nbf, nbf), or `metadata` repeats an entry; also
+            if the dimer's backend gives no valid basis fingerprint, see
+            `artifact_metadata`.
+        TypeError: If the backend's metadata or basis fingerprint holds a value that
+            JSON cannot store as it is.
+        NotImplementedError: If the dimer's backend cannot save bundles.
 
     Warns:
         InvariantWarning: If a matrix is not symmetric within the `check_symmetry_atol`
@@ -405,6 +419,8 @@ def save_densities(
             raise ValueError(f"Metadata entries {repeated} are written by propSAPT!")
         record.update(metadata)
 
+    # `default=str` serves the caller's entries and the options: the backend's were
+    # checked to be JSON as they are, by `artifact_metadata`
     arrays[_METADATA_ENTRY] = np.array(json.dumps(record, default=str))
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -620,6 +636,14 @@ def _read_metadata(npz, where: str) -> dict:
         if key not in metadata:
             raise ArtifactError(f"{where} has no '{key}' metadata entry.")
 
+    basis = metadata["basis"]
+    nbf = basis.get("nbf") if isinstance(basis, Mapping) else None
+    if isinstance(nbf, bool) or not isinstance(nbf, int):
+        raise ArtifactError(
+            f"{where} has no valid 'nbf' in its 'basis' metadata entry, the number of "
+            f"basis functions as an integer, but {nbf!r}."
+        )
+
     return metadata
 
 
@@ -638,6 +662,56 @@ def _backend_name(metadata: Mapping, where: str) -> str:
         )
 
     return backend["name"]
+
+
+def _check_json(value, what: str):
+    """Raises `TypeError` if `json.dumps` refuses `value`, a backend's metadata or basis
+    fingerprint named `what`, naming its first entry that JSON cannot store."""
+
+    try:
+        json.dumps(value)
+    except TypeError as err:
+        raise TypeError(
+            f"{what}{_non_json_path(value)} cannot be stored in a density bundle, which "
+            f"holds the backend's metadata and basis fingerprint as JSON: {err}."
+        ) from err
+
+
+def _non_json_path(value) -> str:
+    """The path of the first entry of `value` that `json.dumps` refuses, e.g.
+    "['nbf']"; "" for `value` itself."""
+
+    if isinstance(value, dict):
+        items = value.items()
+    elif isinstance(value, (list, tuple)):
+        items = enumerate(value)
+    else:
+        return ""
+
+    for key, item in items:
+        try:
+            json.dumps(item)
+        except TypeError:
+            return f"[{key!r}]{_non_json_path(item)}"
+
+    return ""
+
+
+def _check_fingerprint(fingerprint: Mapping, what: str):
+    """Raises `ValueError` if a basis fingerprint, the backend's named `what`, has no int
+    "nbf" or no non-empty str "sha256", which the checks of the bundle need."""
+
+    nbf, digest = fingerprint.get("nbf"), fingerprint.get("sha256")
+    if isinstance(nbf, bool) or not isinstance(nbf, int):
+        raise ValueError(
+            f"{what} should give 'nbf', the number of basis functions, as an int, not "
+            f"{nbf!r}."
+        )
+    if not isinstance(digest, str) or not digest:
+        raise ValueError(
+            f"{what} should give 'sha256', a digest of the basis set, as a non-empty "
+            f"str, not {digest!r}."
+        )
 
 
 def _check_basis(recorded: Mapping, actual: Mapping, where: str):

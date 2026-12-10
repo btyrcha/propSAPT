@@ -347,8 +347,8 @@ class Backend(ABC):
         bundles with the backend's `name`, in the backend's own form.
 
         Returns:
-            dict: JSON-serialisable entries, at least "version". By default the version
-                alone, None.
+            dict: Entries JSON stores as they are (no NumPy scalars), at least
+                "version". By default the version alone, None.
         """
 
         return {"version": None}
@@ -359,9 +359,10 @@ class Backend(ABC):
         dimer of the same backend.
 
         Returns:
-            dict: JSON-serialisable entries, at least "nbf", the number of basis
-                functions, and "sha256", a digest of the basis set; a bundle matches a
-                dimer if both are equal. Other entries describe the basis set.
+            dict: Entries JSON stores as they are (no NumPy scalars), at least
+                "nbf", the number of basis functions (an int), and "sha256", a digest of
+                the basis set (a str); a bundle matches a dimer if both are equal. Other
+                entries describe the basis set.
 
         Raises:
             NotImplementedError: If the backend has none, as by default; it cannot save
