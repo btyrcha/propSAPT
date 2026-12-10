@@ -8,10 +8,9 @@ puts on the logger in place of another backend's. Psi4's
 (`prop_sapt.backends.psi4_backend.Psi4OutputHandler`) writes them into Psi4's output
 file, like propSAPT's output always has; it is installed by `Dimer`, by `Psi4Backend`,
 by `finite_field_sapt` and by the runner's Psi4 setup. `Dimer.from_backend` installs
-its backend's, and the calculations on a dimer (`into_backend_output`) its dimer's
-backend's, so that a Psi4 dimer used after a dimer of another backend writes into
-Psi4's output again. Before any of them, and with a backend that has no handler, the
-records follow Python's logging defaults (warnings and errors on stderr).
+its backend's. A run uses one backend: with dimers of two backends, the records go where
+the one built last sent them. Before any of them, and with a backend that has no
+handler, the records follow Python's logging defaults (warnings and errors on stderr).
 
 The standard `logging` calls quiet or redirect them, e.g.
 `logging.getLogger("prop_sapt").setLevel(logging.WARNING)` keeps only the warnings, and
@@ -20,7 +19,6 @@ Handlers added that way stay when the backend changes.
 """
 
 import logging
-from functools import wraps
 
 logger = logging.getLogger("prop_sapt")
 
@@ -61,21 +59,6 @@ def install_handler(handler: logging.Handler | None) -> None:
         return
 
     logger.addHandler(handler)
-
-
-def into_backend_output(func):
-    """Installs the handler of the backend of the dimer, `func`'s first argument, before
-    `func` runs, see `install_handler`: the records of a calculation on a dimer go where
-    its backend says, also when a dimer of another backend was used in between."""
-
-    @wraps(func)
-    def wrapper(dimer, *args, **kwargs):
-        backend = getattr(dimer, "backend", None)
-        if backend is not None:
-            install_handler(backend.log_handler())
-        return func(dimer, *args, **kwargs)
-
-    return wrapper
 
 
 if logger.level == logging.NOTSET:

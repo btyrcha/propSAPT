@@ -194,9 +194,8 @@ def no_psi4_calls():
 
     `psi4.core.print_out` included: the Psi4 backend's log handler, installed once a
     Psi4 dimer has been built in the session, is taken off the `prop_sapt` logger for
-    the block. The calculations on a dimer of another backend take it off themselves,
-    but the dimer's own methods, such as `get_cpscf_ra`, log where the last one left the
-    records.
+    the block. The test session builds dimers of both backends, and the records go where
+    the one built last sent them.
     """
 
     def tripwire(name):

@@ -494,10 +494,11 @@ class Backend(ABC):
     @classmethod
     def log_handler(cls) -> logging.Handler | None:
         """A handler for the records of the `prop_sapt` logger, e.g. into the code's
-        own output, installed (once) in place of another backend's when a calculation
-        with the backend starts, see `prop_sapt.log`; its class attribute
-        ``_prop_sapt_output`` names its kind, e.g. "psi4". None, the default, leaves the
-        records to Python's logging."""
+        own output, installed in place of another backend's when a dimer of the backend
+        is built, see `prop_sapt.log`; its class attribute ``_prop_sapt_output`` names
+        its kind, e.g. "psi4". It is asked for with every dimer and kept only if none of
+        its kind is installed, so making it must not open files for writing. None, the
+        default, leaves the records to Python's logging."""
 
         return None
 

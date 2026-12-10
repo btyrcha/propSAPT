@@ -16,7 +16,7 @@ from .cubes import Cube, make_cube
 from .evaluate import evaluate_density, evaluate_esp, evaluate_orbital
 from .backends.base import AOBasis, Backend
 from .backends.psi4_backend import Psi4Backend
-from .log import install_handler, into_backend_output
+from .log import install_handler
 from .options import PROPSAPT_OPTIONS, check_cpscf_type, check_df_basis_cpscf
 from .partition import (
     FragmentOperators,
@@ -472,7 +472,6 @@ class Dimer(sinfinity):
         # through the attribute, which says so if the backend is not Psi4's
         return self.dimer_wfn.basisset()
 
-    @into_backend_output
     def make_cube(
         self,
         matrix: np.ndarray | Sequence[np.ndarray],

@@ -7,23 +7,14 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import psi4
 import pytest
 
 import prop_sapt.log
-from prop_sapt import (
-    Dimer,
-    calc_densities,
-    calc_density_matrix,
-    calc_property,
-    calc_sapt_energy,
-    finite_field_sapt,
-)
+from prop_sapt import Dimer, calc_property, finite_field_sapt
 from prop_sapt.backends.psi4_backend import Psi4Backend, Psi4OutputHandler
 from prop_sapt.log import install_handler
-from prop_sapt.properties import calc_induced_dipole
 
 from .replay_backend import ReplayBackend
 from .test_cpscf_solver import DenseHessian, right_hand_sides, solve
@@ -238,10 +229,12 @@ class _LoggingReplay(ReplayBackend):
         return handler
 
 
-def test_the_handler_follows_the_dimers_backend(prop_sapt_handlers, matched_psi4_dimer):
-    """After a Psi4 calculation, a dimer of another backend takes Psi4's handler off
-    and installs its backend's, if any; a calculation on the Psi4 dimer puts Psi4's
-    back."""
+def test_from_backend_installs_its_backends_handler(
+    prop_sapt_handlers, matched_psi4_dimer
+):
+    """A dimer of another backend takes Psi4's handler off and installs its backend's,
+    if any. A run uses one backend: a calculation on a dimer built before leaves the
+    records where the dimer built last sent them."""
 
     install_handler(Psi4Backend.log_handler())
 
@@ -253,36 +246,7 @@ def test_the_handler_follows_the_dimers_backend(prop_sapt_handlers, matched_psi4
 
     with pytest.raises(ValueError, match="not implemented"):
         calc_property(matched_psi4_dimer, "no such property")
-    assert _kinds() == ["psi4"]
-
-
-class _Installed(Exception):
-    """Raised by the backend of `_probe` when its handler is asked for."""
-
-
-def _probe():
-    """Stands for a dimer whose backend raises `_Installed` for its handler."""
-
-    def log_handler():
-        raise _Installed
-
-    return SimpleNamespace(backend=SimpleNamespace(log_handler=log_handler))
-
-
-@pytest.mark.parametrize(
-    "calculation",
-    [
-        calc_sapt_energy,
-        calc_property,
-        calc_induced_dipole,
-        calc_densities,
-        calc_density_matrix,
-        Dimer.make_cube,
-    ],
-)
-def test_calculations_install_the_dimers_handler_first(calculation):
-    with pytest.raises(_Installed):
-        calculation(_probe())
+    assert _kinds() == ["replay"]
 
 
 def _solver_records(caplog):
