@@ -3,12 +3,15 @@ Finite field property calculations and finite field SAPT.
 """
 
 import logging
+from functools import wraps
 from typing import Dict, Optional, cast
 
 import numpy as np
 import pandas as pd
 import psi4
 
+from ..backends.psi4_backend import Psi4Backend
+from ..log import install_handler
 from ..utils import CalcTimer
 from .utils import (
     get_field_vector,
@@ -23,6 +26,18 @@ from .utils import (
 from ..options import PROPSAPT_OPTIONS
 
 logger = logging.getLogger(__name__)
+
+
+def _into_psi4_output(func):
+    """Sends the `prop_sapt` records into Psi4's output file before `func` runs: the
+    finite field calculations are Psi4's, see `prop_sapt.log`."""
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        install_handler(Psi4Backend.log_handler())
+        return func(*args, **kwargs)
+
+    return wrapper
 
 
 def validate_property(prop: str | np.ndarray) -> None:
@@ -44,6 +59,7 @@ def validate_property(prop: str | np.ndarray) -> None:
         )
 
 
+@_into_psi4_output
 def finite_field_property(
     geometry: str,
     method: str,
@@ -116,6 +132,7 @@ def finite_field_property(
     return results
 
 
+@_into_psi4_output
 def calc_ff_dipole(
     geometry: str,
     method: str,
@@ -147,6 +164,7 @@ def calc_ff_dipole(
     )
 
 
+@_into_psi4_output
 def calculate_ff_dipole_along_axis(
     geometry: str,
     axis: str,
@@ -218,6 +236,7 @@ def calculate_ff_dipole_along_axis(
     return results
 
 
+@_into_psi4_output
 def finite_field_sapt(
     geometry: str,
     prop: str | np.ndarray,
@@ -278,6 +297,7 @@ def finite_field_sapt(
     return results
 
 
+@_into_psi4_output
 def calc_ff_sapt_dipole(
     geometry: str,
     reference: str = "RHF",
@@ -311,6 +331,7 @@ def calc_ff_sapt_dipole(
     )
 
 
+@_into_psi4_output
 def calculate_ff_sapt_dipole_along_axis(
     geometry: str,
     axis: str,

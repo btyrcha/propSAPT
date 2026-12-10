@@ -1,31 +1,65 @@
 """The `prop_sapt` logger, and where its records go.
 
 Every module of the package logs through `logging.getLogger(__name__)`, a child of the
-`prop_sapt` logger. By default the records go to Psi4's output file, like propSAPT's
-output always has, through the Psi4 backend's handler
-(`prop_sapt.backends.psi4_backend.Psi4OutputHandler`). The standard `logging` calls quiet or redirect them, e.g.
+`prop_sapt` logger, which logs INFO and above unless its level was set before the
+package was imported. Where the records go is the backend's choice: each backend may
+supply a handler (`prop_sapt.backends.Backend.log_handler`), which `install_handler`
+puts on the logger in place of another backend's. Psi4's
+(`prop_sapt.backends.psi4_backend.Psi4OutputHandler`) writes them into Psi4's output
+file, like propSAPT's output always has; it is installed by `Dimer`, by `Psi4Backend`,
+by `finite_field_sapt` and by the runner's Psi4 setup. `Dimer.from_backend` installs
+its backend's. A run uses one backend: with dimers of two backends, the records go where
+the one built last sent them. Before any of them, and with a backend that has no
+handler, the records follow Python's logging defaults (warnings and errors on stderr).
+
+The standard `logging` calls quiet or redirect them, e.g.
 `logging.getLogger("prop_sapt").setLevel(logging.WARNING)` keeps only the warnings, and
 `logging.getLogger("prop_sapt.cpscf_solver")` is the logger of the CPSCF iterations.
+Handlers added that way stay when the backend changes.
 """
 
 import logging
 
-from .backends.psi4_backend import Psi4OutputFormatter, Psi4OutputHandler
-
 logger = logging.getLogger("prop_sapt")
 
+# names the kind of a backend's handler, e.g. "psi4", so that it is added once
+_HANDLER_KEY = "_prop_sapt_output"
 
-def _install_psi4_output():
-    """Sends the `prop_sapt` records to Psi4's output file, once, and logs INFO and above
-    unless the logger's level was set before the package was imported."""
 
-    if not any(
-        getattr(handler, "_prop_sapt_psi4_output", False) for handler in logger.handlers
+def install_handler(handler: logging.Handler | None) -> None:
+    """
+    Send the `prop_sapt` records to `handler`, a backend's, in place of the handler of
+    another backend. A backend's handler names its kind in the class attribute
+    ``_prop_sapt_output``, e.g. "psi4" (one without is given its class's name): the
+    handlers of other kinds are taken off the logger, and `handler` is added unless one
+    of its kind is there already, also from before a reload of its module. Handlers
+    without a kind, e.g. the user's, stay.
+
+    Args:
+        handler (logging.Handler | None): A backend's handler, see
+            `prop_sapt.backends.Backend.log_handler`; None, for a backend without one,
+            takes the other backends' off.
+    """
+
+    key = None
+    if handler is not None:
+        key = getattr(handler, _HANDLER_KEY, None)
+        if key is None:
+            key = f"{type(handler).__module__}.{type(handler).__qualname__}"
+            setattr(handler, _HANDLER_KEY, key)
+
+    for installed in list(logger.handlers):
+        kind = getattr(installed, _HANDLER_KEY, None)
+        if kind is not None and kind != key:
+            logger.removeHandler(installed)
+
+    if handler is None or any(
+        getattr(installed, _HANDLER_KEY, None) == key for installed in logger.handlers
     ):
-        logger.addHandler(Psi4OutputHandler())
+        return
 
-    if logger.level == logging.NOTSET:
-        logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
 
 
-_install_psi4_output()
+if logger.level == logging.NOTSET:
+    logger.setLevel(logging.INFO)

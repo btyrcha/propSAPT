@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from prop_sapt.backends import Backend, MonomerReference, check_reference
+from prop_sapt.backends.base import require_backend
 
 NBF, NAUX = 6, 9
 
@@ -166,3 +167,28 @@ def test_no_basis_by_default():
 
     with pytest.raises(NotImplementedError, match="ArrayBackend has no `basis`"):
         backend.basis
+
+
+def test_saves_nothing_by_default():
+    """Without a name and a basis fingerprint a backend cannot save bundles; without
+    wavefunction data or a log handler, bundles hold no wavefunctions and the records
+    follow Python's logging."""
+
+    backend = ArrayBackend(**backend_data())
+
+    assert backend.name is None
+    assert backend.metadata() == {"version": None}
+    with pytest.raises(NotImplementedError, match="ArrayBackend has no `basis_finger"):
+        backend.basis_fingerprint()
+    assert backend.wavefunction_data("A") is None
+    assert ArrayBackend.log_handler() is None
+
+
+def test_require_backend():
+    require_backend("psi4", "psi4", "TREXIO export")
+
+    with pytest.raises(
+        NotImplementedError,
+        match="TREXIO export needs the psi4 backend, but this one is replay",
+    ):
+        require_backend("replay", "psi4", "TREXIO export")

@@ -324,6 +324,21 @@ def test_missing_trexio_is_explained(monkeypatch):
         import_trexio()
 
 
+def test_export_without_trexio_is_explained(monkeypatch, prepare_dimer, tmp_path):
+    """Without trexio, the export of a Psi4 dimer's densities says how to install it,
+    before writing anything."""
+
+    monkeypatch.setitem(sys.modules, "trexio", None)  # trexio is not installed
+    nbf = prepare_dimer.nbf
+
+    with pytest.raises(TrexioExportError, match="pip install trexio"):
+        export_trexio(
+            {"pol_A": np.zeros((nbf, nbf))}, tmp_path / "out", dimer=prepare_dimer
+        )
+
+    assert not (tmp_path / "out").exists()
+
+
 # calc_densities(save_trexio=True), reusing the He-H2 components
 
 
@@ -411,7 +426,7 @@ def test_calc_densities_in_the_mo_basis_saves_ao_densities(
     )
 
 
-def test_calc_densities_checks_for_trexio_first(monkeypatch):
+def test_calc_densities_checks_for_trexio_first(monkeypatch, prepare_dimer):
     """Without trexio, `save_trexio` fails before the calculation, not after it."""
 
     def calculation(*args, **kwargs):
@@ -421,7 +436,7 @@ def test_calc_densities_checks_for_trexio_first(monkeypatch):
     monkeypatch.setitem(sys.modules, "trexio", None)  # trexio is not installed
 
     with pytest.raises(TrexioExportError, match="pip install trexio"):
-        calc_densities(object(), save_trexio=True)
+        calc_densities(prepare_dimer, save_trexio=True)
 
 
 # export from a densities.npz bundle, also through `prop-sapt export trexio`

@@ -16,6 +16,7 @@ from .cubes import Cube, make_cube
 from .evaluate import evaluate_density, evaluate_esp, evaluate_orbital
 from .backends.base import AOBasis, Backend
 from .backends.psi4_backend import Psi4Backend
+from .log import install_handler
 from .options import PROPSAPT_OPTIONS, check_cpscf_type, check_df_basis_cpscf
 from .partition import (
     FragmentOperators,
@@ -109,6 +110,9 @@ class Dimer(sinfinity):
 
     def __init__(self, geometry, reference="RHF", memory=None, **kwargs):
 
+        # the output goes into Psi4's output file from the first record on
+        install_handler(Psi4Backend.log_handler())
+
         if memory is not None:
             message = (
                 "`Dimer(memory=...)` is deprecated: set the memory with `psi4.set_memory`, "
@@ -173,6 +177,8 @@ class Dimer(sinfinity):
                 "`backend` should be a `prop_sapt.backends.Backend`, "
                 f"not a {type(backend).__name__}!"
             )
+
+        install_handler(backend.log_handler())
 
         t_start = time()
         logger.info("*" * 80)

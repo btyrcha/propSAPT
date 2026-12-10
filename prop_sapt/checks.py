@@ -348,6 +348,14 @@ def _warn(message: str):
     """Warns `InvariantWarning`, attributed to the first caller outside propSAPT, and
     logs `message` as a warning."""
 
+    _warn_outside_package(message, InvariantWarning)
+    logger.warning(message)
+
+
+def _warn_outside_package(message: str, category: type[Warning]):
+    """Warns `message` of `category`, attributed to the first caller outside propSAPT,
+    however many of the package's frames are between."""
+
     # stack level 1 is this function; count the frames inside the package above it
     stacklevel = 1
     frame = sys._getframe(0)
@@ -357,5 +365,4 @@ def _warn(message: str):
         frame = frame.f_back
         stacklevel += 1
 
-    warnings.warn(message, InvariantWarning, stacklevel=stacklevel)
-    logger.warning(message)
+    warnings.warn(message, category, stacklevel=stacklevel)

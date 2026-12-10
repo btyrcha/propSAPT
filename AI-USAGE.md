@@ -183,3 +183,11 @@ The short version, for disclosures; the log below has the detail.
 ### 2026-12-02
 
 - Added a pre-commit configuration (`.pre-commit-config.yaml`), adapted from a suggested setup after reviewing it against the repository.
+
+### 2026-12-04
+
+- Backend step 1.5b, saving: the backend installs its log handler when a calculation starts, density bundles (format version 2) record the backend that made them and are checked against it, and the Psi4-only outputs (TREXIO, `.npy` matrices, natural orbitals of a bundle, the runner's monomer references) raise a clear error for another backend, with tests on the replay test double.
+
+### 2026-12-10
+
+- Worked through a review of the backend saving pull request: the basis check no longer passes on fingerprints without a size or digest, a backend's metadata and fingerprint must be JSON as they are (and the bundle's size an integer), a backend that cannot save a bundle is found out before the densities are calculated, `calc_densities`' deprecation warnings point at the caller again, and the TREXIO export checks the backend before trexio, each with regression tests; the usage guide lists where the metadata of both bundle format versions keeps the backend's entries, and the docstrings say that a backend's name fixes the AO order of its matrices; following the maintainer's rule of one backend per run, the calculations no longer switch the log handler, which is installed when a dimer is built.
