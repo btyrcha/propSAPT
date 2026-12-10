@@ -22,6 +22,7 @@ from prop_sapt.artifacts import (
     DENSITIES_FILENAME,
     FORMAT_VERSION,
     ArtifactError,
+    _check_basis,
     _flatten_tree,
     _unflatten_tree,
     density_file_name,
@@ -315,6 +316,36 @@ def test_basis_mismatch_names_the_first_difference(prepare_dimer, bundle):
     # names alone do not decide
     _rewrite(bundle, metadata_changes={"basis": {**recorded, "blend": "MY-BASIS"}})
     load_densities(bundle, prepare_dimer)
+
+
+def test_basis_check_needs_both_digests(prepare_dimer, bundle, monkeypatch):
+    """Fingerprints without a digest match nothing, not even each other: the number of
+    functions alone does not tell basis sets apart."""
+
+    recorded = load_densities(bundle).metadata["basis"]
+    without_digest = {key: value for key, value in recorded.items() if key != "sha256"}
+    _rewrite(bundle, metadata_changes={"basis": without_digest})
+    monkeypatch.setattr(
+        prepare_dimer.backend, "basis_fingerprint", lambda: dict(without_digest)
+    )
+
+    with pytest.raises(ArtifactError, match="both fingerprints need 'sha256'"):
+        load_densities(bundle, prepare_dimer)
+
+
+@pytest.mark.parametrize(
+    "recorded, actual",
+    [
+        ({"nbf": 2, "name": "X"}, {"nbf": 2, "name": "Y"}),
+        ({"sha256": "abc"}, {"sha256": "abc"}),
+        ({"nbf": None, "sha256": None}, {"nbf": None, "sha256": None}),
+        ({}, {}),
+    ],
+    ids=["no-digests", "no-sizes", "none", "empty"],
+)
+def test_basis_check_needs_sizes_and_digests(recorded, actual):
+    with pytest.raises(ArtifactError, match="both fingerprints need '(nbf|sha256)'"):
+        _check_basis(recorded, actual, "Density bundle 'x'")
 
 
 def _as_version_1(path):

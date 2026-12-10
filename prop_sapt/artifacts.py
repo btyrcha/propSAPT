@@ -646,9 +646,18 @@ def _check_basis(recorded: Mapping, actual: Mapping, where: str):
     `prop_sapt.backends.Backend.basis_fingerprint`) differs from a bundle's in its number
     of functions or its digest. The message names the first other entry that differs
     (e.g. a shell; lists by their first differing item) and the names that differ.
+    Fingerprints without both entries match nothing.
     """
 
-    if all(recorded.get(key) == actual.get(key) for key in ("nbf", "sha256")):
+    for key in ("nbf", "sha256"):
+        if recorded.get(key) is None or actual.get(key) is None:
+            raise ArtifactError(
+                f"{where} cannot be checked against the basis set: both fingerprints "
+                f"need {key!r} (bundle {recorded.get(key)!r}, expected "
+                f"{actual.get(key)!r})."
+            )
+
+    if all(recorded[key] == actual[key] for key in ("nbf", "sha256")):
         return
 
     differing = [
