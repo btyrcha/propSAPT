@@ -274,6 +274,30 @@ conventions and, if asked, that the matrices belong to a geometry, a dimer or a 
    densities.backend                        # "psi4"
    wfn_A = densities.wavefunction("A")      # psi4.core.Wavefunction of monomer A
 
+Bundles of propSAPT 0.4.0 and 0.5.0 (``metadata["format_version"]`` 1) still load. They
+are Psi4's and hold Psi4's entries at the top level of the metadata, where newer bundles
+(format version 2) hold them under ``"backend"``; ``densities.backend`` gives the
+backend's name for both:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Entry
+     - Format version 2
+     - Format version 1
+   * - Backend
+     - ``metadata["backend"]["name"]``
+     - not recorded: Psi4
+   * - Psi4 version
+     - ``metadata["backend"]["version"]``
+     - ``metadata["psi4_version"]``
+   * - Psi4 options
+     - ``metadata["backend"]["options"]``
+     - ``metadata["psi4_options"]``
+   * - Fitting basis sets
+     - ``metadata["backend"]["fitting_bases"]``
+     - ``metadata["fitting_bases"]``
+
 A bundle that does not match raises :class:`~prop_sapt.artifacts.ArtifactError`.
 :func:`~prop_sapt.artifacts.save_densities` writes a bundle of any AO matrices of a dimer.
 The older layout of bare :file:`delta_dm_<key>.npy` and :file:`wfn_mon_<A/B>.npy` files is
