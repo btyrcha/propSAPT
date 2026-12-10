@@ -54,7 +54,9 @@ requests of the private repository propSAPT was developed in before it was publi
   `metadata["backend"]` holds its name, version and settings, for Psi4 the options and
   fitting bases that were the entries `psi4_options` and `fitting_bases`, and
   `psi4_version` is now `metadata["backend"]["version"]`. A bundle is checked against
-  dimers of the same backend. Bundles written before still load.
+  dimers of the same backend. Bundles written before still load. The extra metadata of
+  `save_densities` can no longer have an entry `backend`, which propSAPT now writes, and
+  can have `psi4_options`, `psi4_version` and `fitting_bases`, which it no longer writes.
 - propSAPT's output goes into Psi4's output file once a Psi4 calculation starts (a
   `Dimer`, the finite field functions, the runner), no longer from the import of
   propSAPT; anything logged before follows Python's logging defaults. A dimer of
