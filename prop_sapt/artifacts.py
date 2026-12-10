@@ -27,9 +27,11 @@ which differ from "ind" and "disp" only in case, are named "ind-total" and "disp
 (e.g. ``delta_dm_ind-total_A.cube``). Inside the bundle the entries keep the keys.
 
 Conventions (`CONVENTIONS`): the matrices are in the AO basis of the dimer basis set, in
-the AO order of the bundle's backend (``ao_order``, the backend's name), for one spin (the ``Da`` convention of the matrices `calc_densities`
-returns). The total density of a closed-shell system is twice the stored matrix, see
-`DensitySet.total`; the ``.cube`` files written by `calc_densities` hold the total density.
+the AO order of the bundle's backend (``ao_order``, the backend's name: one order per
+backend, so a setting of the backend that changes it is part of its basis fingerprint),
+for one spin (the ``Da`` convention of the matrices `calc_densities` returns). The total
+density of a closed-shell system is twice the stored matrix, see `DensitySet.total`; the
+``.cube`` files written by `calc_densities` hold the total density.
 
 Classes
 -------

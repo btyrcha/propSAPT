@@ -266,7 +266,9 @@ class Backend(ABC):
     """
 
     #: The backend's name, e.g. "psi4", recorded in what it saves: results are read with
-    #: the backend that made them. None for a backend that cannot save.
+    #: the backend that made them. None for a backend that cannot save. It also names
+    #: the AO order of the AO matrices the backend hands out (a bundle's ``ao_order``),
+    #: so a setting that changes that order has to change `basis_fingerprint` too.
     name: str | None = None
 
     def __init__(
