@@ -1,5 +1,6 @@
 """Tests of the self-describing density bundles (`prop_sapt.artifacts`)."""
 
+import dataclasses
 import json
 import warnings
 
@@ -482,6 +483,18 @@ def test_bundle_of_another_backend(prepare_dimer, bundle):
         NotImplementedError, match="needs the psi4 backend, but this one is other"
     ):
         densities.wavefunction("A")
+
+
+def test_backend_of_a_density_set_without_format_version(bundle):
+    """A `DensitySet` built by hand without the format version names the entry."""
+
+    densities = load_densities(bundle)
+    metadata = dict(densities.metadata)
+    del metadata["format_version"]
+    hand_built = dataclasses.replace(densities, metadata=metadata)
+
+    with pytest.raises(ArtifactError, match="no 'format_version' metadata entry"):
+        hand_built.backend
 
 
 def test_rejects_non_bundles(tmp_path):

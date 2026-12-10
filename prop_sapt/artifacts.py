@@ -651,6 +651,8 @@ def _backend_name(metadata: Mapping, where: str) -> str:
     """The name of the backend a bundle was written with: recorded since format version
     2, Psi4 in version 1."""
 
+    if "format_version" not in metadata:
+        raise ArtifactError(f"{where} has no 'format_version' metadata entry.")
     if metadata["format_version"] < 2:
         return _VERSION_1_BACKEND
 
