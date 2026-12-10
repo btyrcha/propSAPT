@@ -3,6 +3,7 @@ its operations against Psi4's on the same fitted integrals, and the calculations
 dimer on it, which call nothing in Psi4, and what still needs a Psi4 backend."""
 
 import logging
+import sys
 import warnings
 from types import SimpleNamespace
 
@@ -436,6 +437,25 @@ def test_trexio_export_needs_psi4(
     """The TREXIO files take Psi4's basis set, of the dimer or rebuilt from the bundle."""
 
     for densities, dimer in [(zero_densities, replay_dimer), (replay_bundle, None)]:
+        with pytest.raises(NotImplementedError, match="TREXIO export " + PSI4_ONLY):
+            export_trexio(densities, tmp_path / "trexio", dimer=dimer)
+
+    assert not (tmp_path / "trexio").exists()
+
+
+def test_trexio_export_needs_psi4_before_trexio(
+    replay_dimer, zero_densities, replay_bundle, tmp_path, monkeypatch
+):
+    """Without trexio, a dimer or a bundle of another backend is told that the export
+    needs Psi4, not to install trexio first."""
+
+    monkeypatch.setitem(sys.modules, "trexio", None)  # trexio is not installed
+
+    for densities, dimer in [
+        (zero_densities, replay_dimer),
+        (replay_bundle, None),
+        (replay_bundle.path, None),
+    ]:
         with pytest.raises(NotImplementedError, match="TREXIO export " + PSI4_ONLY):
             export_trexio(densities, tmp_path / "trexio", dimer=dimer)
 

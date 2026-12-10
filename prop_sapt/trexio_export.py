@@ -157,18 +157,23 @@ def export_trexio(
             f"`relative_cutoff` should be at least 0 and below 1, got {relative_cutoff}!"
         )
 
-    trexio = import_trexio()
-
     if isinstance(densities, (str, os.PathLike)):
         densities = load_densities(densities)
 
+    # the backend before trexio: another backend's user need not install it to learn
+    # that the export needs Psi4
     if isinstance(densities, DensitySet):
         require_backend(densities.backend, "psi4", "TREXIO export")
-        fragments, basisset = densities.fragments, _bundle_basisset(densities)
     elif dimer is None:
         raise TypeError("`dimer` is needed for its geometry, basis set and orbitals!")
     else:
         require_backend(dimer.backend.name, "psi4", "TREXIO export")
+
+    trexio = import_trexio()
+
+    if isinstance(densities, DensitySet):
+        fragments, basisset = densities.fragments, _bundle_basisset(densities)
+    else:
         fragments, basisset = dimer.fragments, dimer.get_psi4_basisset()
 
     matrices = densities.matrices if isinstance(densities, DensitySet) else densities
