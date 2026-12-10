@@ -365,6 +365,45 @@ def test_psi4_only_outputs_fail_before_the_calculation(
 
 
 @pytest.mark.parametrize(
+    "attribute, value, error, message",
+    [
+        ("name", None, NotImplementedError, "ReplayBackend has no `name`"),
+        (
+            "_basis_fingerprint",
+            None,
+            NotImplementedError,
+            "ReplayBackend has no `basis_fingerprint`",
+        ),
+        (
+            "_basis_fingerprint",
+            {"nbf": np.int64(1), "sha256": "0"},
+            TypeError,
+            r"basis_fingerprint\(\)\['nbf'\] cannot be stored",
+        ),
+    ],
+    ids=["no-name", "no-fingerprint", "numpy-nbf"],
+)
+def test_a_backend_that_cannot_save_fails_before_the_calculation(
+    replay_dimer, no_densities, monkeypatch, tmp_path, attribute, value, error, message
+):
+    """Whether the backend can save the bundle is checked before the calculation, which
+    would otherwise be lost: the bundle is written first, the cubes after it."""
+
+    monkeypatch.setattr(replay_dimer.backend, attribute, value)
+
+    with pytest.raises(error, match=message):
+        calc_densities(
+            replay_dimer,
+            save_matrices=True,
+            matrices_dir=str(tmp_path / "matrices"),
+            save_cubes=True,
+            cubes_dir=str(tmp_path / "cubes"),
+        )
+
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
     "settings",
     [{"cubes": True, "fchk": False}, {"cubes": False, "fchk": True}],
     ids=["cubes", "fchk"],

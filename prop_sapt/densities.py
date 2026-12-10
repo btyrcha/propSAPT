@@ -7,7 +7,12 @@ import numpy as np
 import opt_einsum as oe
 from .log import into_backend_output
 from .molecule import Dimer
-from .artifacts import DENSITIES_FILENAME, density_file_names, save_densities
+from .artifacts import (
+    DENSITIES_FILENAME,
+    artifact_metadata,
+    density_file_names,
+    save_densities,
+)
 from .backends.base import require_backend
 from .checks import check_symmetric
 from .cubes import Cube
@@ -123,7 +128,9 @@ def calc_densities(
     Raises:
         TrexioExportError: If `save_trexio` is set and trexio is not installed.
         NotImplementedError: If `save_trexio` or ``matrix_format="npy"`` is set for a
-            dimer whose backend is not Psi4; both are checked before the calculation.
+            dimer whose backend is not Psi4, or the bundle for one whose backend cannot
+            save bundles (see `prop_sapt.artifacts.artifact_metadata`, which may raise
+            a TypeError or ValueError too); all are checked before the calculation.
 
     Returns:
         dict[str, np.ndarray]: Density matrices keyed "<component>_A", "<component>_B"
@@ -142,6 +149,9 @@ def calc_densities(
     if save_trexio:
         import_trexio()  # before the calculation, which it would otherwise end
         require_backend(dimer.backend.name, "psi4", "TREXIO export")
+    if save_matrices and matrix_format == "npz":
+        # whether the backend can save the bundle, written before any other file
+        artifact_metadata(dimer)
 
     try:
         # one CPSCF J/K object of the `cpscf_type` option for both monomers
