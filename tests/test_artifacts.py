@@ -834,6 +834,25 @@ def test_calc_densities_compress_matrices_is_deprecated(
     assert (tmp_path / written).is_file()
 
 
+def test_calc_densities_deprecations_point_at_the_caller(
+    prepare_dimer, cached_components, tmp_path
+):
+    """Both deprecation warnings name the line that calls `calc_densities`, not a line
+    inside propSAPT."""
+
+    with pytest.warns(FutureWarning) as record:
+        calc_densities(
+            prepare_dimer,
+            save_matrices=True,
+            matrices_dir=str(tmp_path),
+            compress_matrices=False,
+        )
+
+    for text in ("`compress_matrices` is deprecated", 'matrix_format="npy") is'):
+        (warning,) = [w for w in record if text in str(w.message)]
+        assert warning.filename == __file__, text
+
+
 def test_calc_densities_rejects_bad_formats(prepare_dimer, cached_components, tmp_path):
     with pytest.raises(TypeError, match="use `matrix_format` alone"):
         calc_densities(prepare_dimer, matrix_format="npz", compress_matrices=True)

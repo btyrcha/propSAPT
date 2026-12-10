@@ -1,6 +1,5 @@
 import logging
 import os
-import warnings
 from collections.abc import Mapping
 from pathlib import Path
 import numpy as np
@@ -14,7 +13,7 @@ from .artifacts import (
     save_densities,
 )
 from .backends.base import require_backend
-from .checks import check_symmetric
+from .checks import _warn_outside_package, check_symmetric
 from .cubes import Cube
 from .trexio_export import (
     ENCODING,
@@ -245,7 +244,7 @@ def calc_densities(
                 "geometry, basis set and conventions, read it with "
                 "`prop_sapt.load_densities`."
             )
-            warnings.warn(message, FutureWarning, stacklevel=2)
+            _warn_outside_package(message, FutureWarning)
             logger.warning(message)
 
             for key, matrix in rho_ao.items():
@@ -303,11 +302,10 @@ def _resolve_matrix_format(matrix_format: str | None, compress_matrices) -> str:
             raise TypeError(
                 "`compress_matrices` is deprecated, use `matrix_format` alone!"
             )
-        warnings.warn(
+        _warn_outside_package(
             '`compress_matrices` is deprecated, use `matrix_format="npz"` (the default) '
             'or `matrix_format="npy"`.',
             FutureWarning,
-            stacklevel=3,
         )
         matrix_format = "npz" if compress_matrices else "npy"
 
