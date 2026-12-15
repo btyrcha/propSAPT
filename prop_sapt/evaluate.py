@@ -261,7 +261,10 @@ def _stack_orbitals(coeffs, nbf: int) -> tuple[np.ndarray, bool]:
             f"orbitals being columns as in Psi4's `Ca()`, was {np.shape(coeffs)}!"
         )
 
-    return columns, single
+    # A contiguous copy makes the values independent of how `coeffs` was sliced: numpy
+    # picks the matmul kernel by memory layout, and kernels can round differently
+    # (C[:, 0] and C[:, [0]] differed in the last bit on arm64 macOS).
+    return np.ascontiguousarray(columns), single
 
 
 def _shape_output(values: np.ndarray, single: bool, points_shape: tuple) -> np.ndarray:
