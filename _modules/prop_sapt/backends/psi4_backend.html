@@ -1,0 +1,1163 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>prop_sapt.backends.psi4_backend &mdash; prop-sapt 0.6.0.dev0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=3b49ffdc"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            prop-sapt
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#requirements">Requirements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#installing-a-release">Installing a release</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#development-install">Development install</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#optional-packages">Optional packages</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../installation.html#verifying-the-installation">Verifying the installation</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../usage.html">Usage Guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#basic-workflow">Basic Workflow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#creating-a-dimer">Creating a Dimer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#sapt-energy-calculations">SAPT Energy Calculations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#property-calculations">Property Calculations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#density-matrix-calculations">Density Matrix Calculations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#viewing-density-changes-in-viamd">Viewing Density Changes in VIAMD</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#natural-orbitals-of-the-density-changes">Natural orbitals of the density changes</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#finite-field-properties">Finite-Field Properties</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#sapt">SAPT</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#any-psi4-energy-method">Any Psi4 energy method</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#command-line-runner">Command-Line Runner</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#basis-sets-missing-from-psi4">Basis sets missing from Psi4</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#advanced-options">Advanced Options</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#customizing-calculations">Customizing Calculations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#output-and-logging">Output and logging</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#hellmann-feynman-forces">Hellmann-Feynman Forces</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#evaluating-at-arbitrary-points">Evaluating at Arbitrary Points</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#fragment-populations">Fragment Populations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#cube-file-utilities">Cube File Utilities</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#generating-cube-files">Generating cube files</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#working-with-cubes">Working with cubes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../usage.html#visualization">Visualization</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../usage.html#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../examples.html">Examples</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../examples.html#scripts">Scripts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../examples.html#notebooks">Notebooks</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Documentation:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api.html">API Reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.molecule">Dimer Class</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer"><code class="docutils literal notranslate"><span class="pre">Dimer</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.basis"><code class="docutils literal notranslate"><span class="pre">Dimer.basis</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.clear_theta_amplitudes"><code class="docutils literal notranslate"><span class="pre">Dimer.clear_theta_amplitudes()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.dimer"><code class="docutils literal notranslate"><span class="pre">Dimer.dimer</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.dimer_wfn"><code class="docutils literal notranslate"><span class="pre">Dimer.dimer_wfn</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.evaluate_density"><code class="docutils literal notranslate"><span class="pre">Dimer.evaluate_density()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.evaluate_esp"><code class="docutils literal notranslate"><span class="pre">Dimer.evaluate_esp()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.evaluate_orbital"><code class="docutils literal notranslate"><span class="pre">Dimer.evaluate_orbital()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.fitting_bases"><code class="docutils literal notranslate"><span class="pre">Dimer.fitting_bases</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.fragment_operators"><code class="docutils literal notranslate"><span class="pre">Dimer.fragment_operators()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.from_backend"><code class="docutils literal notranslate"><span class="pre">Dimer.from_backend()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.get_cpscf_ra"><code class="docutils literal notranslate"><span class="pre">Dimer.get_cpscf_ra()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.get_cpscf_sb"><code class="docutils literal notranslate"><span class="pre">Dimer.get_cpscf_sb()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.get_psi4_basisset"><code class="docutils literal notranslate"><span class="pre">Dimer.get_psi4_basisset()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.get_psi4_molecule"><code class="docutils literal notranslate"><span class="pre">Dimer.get_psi4_molecule()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.get_psi4_wavefunction"><code class="docutils literal notranslate"><span class="pre">Dimer.get_psi4_wavefunction()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.get_theta_amplitudes"><code class="docutils literal notranslate"><span class="pre">Dimer.get_theta_amplitudes()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.jk"><code class="docutils literal notranslate"><span class="pre">Dimer.jk</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.jk_memory"><code class="docutils literal notranslate"><span class="pre">Dimer.jk_memory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.make_cube"><code class="docutils literal notranslate"><span class="pre">Dimer.make_cube()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.memory"><code class="docutils literal notranslate"><span class="pre">Dimer.memory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.mints"><code class="docutils literal notranslate"><span class="pre">Dimer.mints</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.psi4_options"><code class="docutils literal notranslate"><span class="pre">Dimer.psi4_options</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.save_cube"><code class="docutils literal notranslate"><span class="pre">Dimer.save_cube()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.store_theta_amplitudes"><code class="docutils literal notranslate"><span class="pre">Dimer.store_theta_amplitudes()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.use_cpscf_type"><code class="docutils literal notranslate"><span class="pre">Dimer.use_cpscf_type()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.wfnA"><code class="docutils literal notranslate"><span class="pre">Dimer.wfnA</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.molecule.Dimer.wfnB"><code class="docutils literal notranslate"><span class="pre">Dimer.wfnB</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.backends.base">Backends</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis"><code class="docutils literal notranslate"><span class="pre">AOBasis</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.charges"><code class="docutils literal notranslate"><span class="pre">AOBasis.charges</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.coordinates"><code class="docutils literal notranslate"><span class="pre">AOBasis.coordinates</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.field_integrals"><code class="docutils literal notranslate"><span class="pre">AOBasis.field_integrals()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.molecular_grid"><code class="docutils literal notranslate"><span class="pre">AOBasis.molecular_grid()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.nbf"><code class="docutils literal notranslate"><span class="pre">AOBasis.nbf</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.overlap"><code class="docutils literal notranslate"><span class="pre">AOBasis.overlap()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.potential"><code class="docutils literal notranslate"><span class="pre">AOBasis.potential()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.value_blocks"><code class="docutils literal notranslate"><span class="pre">AOBasis.value_blocks()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.AOBasis.values"><code class="docutils literal notranslate"><span class="pre">AOBasis.values()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend"><code class="docutils literal notranslate"><span class="pre">Backend</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.basis"><code class="docutils literal notranslate"><span class="pre">Backend.basis</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.build_cpscf_jk"><code class="docutils literal notranslate"><span class="pre">Backend.build_cpscf_jk()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.clean_scratch"><code class="docutils literal notranslate"><span class="pre">Backend.clean_scratch()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.compute_jk"><code class="docutils literal notranslate"><span class="pre">Backend.compute_jk()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.dipole_integrals"><code class="docutils literal notranslate"><span class="pre">Backend.dipole_integrals()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.nbf"><code class="docutils literal notranslate"><span class="pre">Backend.nbf</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.nuclear_dipole"><code class="docutils literal notranslate"><span class="pre">Backend.nuclear_dipole()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.orbital_hessian_product"><code class="docutils literal notranslate"><span class="pre">Backend.orbital_hessian_product()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.Backend.timer"><code class="docutils literal notranslate"><span class="pre">Backend.timer()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MONOMERS"><code class="docutils literal notranslate"><span class="pre">MONOMERS</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference"><code class="docutils literal notranslate"><span class="pre">MonomerReference</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.C"><code class="docutils literal notranslate"><span class="pre">MonomerReference.C</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.V"><code class="docutils literal notranslate"><span class="pre">MonomerReference.V</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.energy"><code class="docutils literal notranslate"><span class="pre">MonomerReference.energy</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.eps"><code class="docutils literal notranslate"><span class="pre">MonomerReference.eps</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.nbf"><code class="docutils literal notranslate"><span class="pre">MonomerReference.nbf</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.ndocc"><code class="docutils literal notranslate"><span class="pre">MonomerReference.ndocc</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.nmo"><code class="docutils literal notranslate"><span class="pre">MonomerReference.nmo</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.nsocc"><code class="docutils literal notranslate"><span class="pre">MonomerReference.nsocc</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.MonomerReference.nuclear_repulsion"><code class="docutils literal notranslate"><span class="pre">MonomerReference.nuclear_repulsion</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.base.check_reference"><code class="docutils literal notranslate"><span class="pre">check_reference()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend"><code class="docutils literal notranslate"><span class="pre">Psi4Backend</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.molecule"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.molecule</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.wavefunctions"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.wavefunctions</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.dimer_wfn"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.dimer_wfn</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.mints"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.mints</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.jk"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.jk</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.jk_memory"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.jk_memory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.memory"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.memory</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.psi4_options"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.psi4_options</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.fitting_bases"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.fitting_bases</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.basis"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.basis</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.basisset"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.basisset</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.build_cpscf_jk"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.build_cpscf_jk()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.clean_scratch"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.clean_scratch()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.compute_jk"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.compute_jk()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.dipole_integrals"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.dipole_integrals()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.nuclear_dipole"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.nuclear_dipole()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.orbital_hessian_product"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.orbital_hessian_product()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.timer"><code class="docutils literal notranslate"><span class="pre">Psi4Backend.timer()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4OutputFormatter"><code class="docutils literal notranslate"><span class="pre">Psi4OutputFormatter</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4OutputFormatter.format"><code class="docutils literal notranslate"><span class="pre">Psi4OutputFormatter.format()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4OutputHandler"><code class="docutils literal notranslate"><span class="pre">Psi4OutputHandler</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4OutputHandler.emit"><code class="docutils literal notranslate"><span class="pre">Psi4OutputHandler.emit()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.changed_psi4_options"><code class="docutils literal notranslate"><span class="pre">changed_psi4_options()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.jk_memory_doubles"><code class="docutils literal notranslate"><span class="pre">jk_memory_doubles()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_backend.warn_of_ecps"><code class="docutils literal notranslate"><span class="pre">warn_of_ecps()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.ao_basis.AtomsLike"><code class="docutils literal notranslate"><span class="pre">AtomsLike</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.ao_basis.BasisLike"><code class="docutils literal notranslate"><span class="pre">BasisLike</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.ao_basis.as_ao_basis"><code class="docutils literal notranslate"><span class="pre">as_ao_basis()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.ao_basis.atoms_and_basis"><code class="docutils literal notranslate"><span class="pre">atoms_and_basis()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.ao_basis.atoms_of"><code class="docutils literal notranslate"><span class="pre">atoms_of()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis"><code class="docutils literal notranslate"><span class="pre">Psi4Basis</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.basisset"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.basisset</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.charges"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.charges</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.coordinates"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.coordinates</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.field_integrals"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.field_integrals()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.mints"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.mints</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.molecular_grid"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.molecular_grid()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.nbf"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.nbf</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.overlap"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.overlap()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.potential"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.potential()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.value_blocks"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.value_blocks()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.Psi4Basis.values"><code class="docutils literal notranslate"><span class="pre">Psi4Basis.values()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.molecule_arrays"><code class="docutils literal notranslate"><span class="pre">molecule_arrays()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.backends.psi4_basis.option_basis"><code class="docutils literal notranslate"><span class="pre">option_basis()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.properties">Properties</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.properties.calc_induced_dipole"><code class="docutils literal notranslate"><span class="pre">calc_induced_dipole()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.properties.calc_property"><code class="docutils literal notranslate"><span class="pre">calc_property()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.properties.perform_property_contractions"><code class="docutils literal notranslate"><span class="pre">perform_property_contractions()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.densities">Densities</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.densities.BATCHED_COMPONENTS"><code class="docutils literal notranslate"><span class="pre">BATCHED_COMPONENTS</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.densities.DENSITY_COMPONENTS"><code class="docutils literal notranslate"><span class="pre">DENSITY_COMPONENTS</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.densities.MATRIX_FORMATS"><code class="docutils literal notranslate"><span class="pre">MATRIX_FORMATS</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.densities.calc_densities"><code class="docutils literal notranslate"><span class="pre">calc_densities()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.densities.calc_density_matrix"><code class="docutils literal notranslate"><span class="pre">calc_density_matrix()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.densities.density_mo_to_ao"><code class="docutils literal notranslate"><span class="pre">density_mo_to_ao()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.artifacts">Density Artifacts</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#classes">Classes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#functions">Functions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.ArtifactError"><code class="docutils literal notranslate"><span class="pre">ArtifactError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.CONVENTIONS"><code class="docutils literal notranslate"><span class="pre">CONVENTIONS</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DENSITIES_FILENAME"><code class="docutils literal notranslate"><span class="pre">DENSITIES_FILENAME</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DENSITIES_FORMAT"><code class="docutils literal notranslate"><span class="pre">DENSITIES_FORMAT</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DENSITY_FILE_PREFIX"><code class="docutils literal notranslate"><span class="pre">DENSITY_FILE_PREFIX</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet"><code class="docutils literal notranslate"><span class="pre">DensitySet</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.check"><code class="docutils literal notranslate"><span class="pre">DensitySet.check()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.components"><code class="docutils literal notranslate"><span class="pre">DensitySet.components</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.fragments"><code class="docutils literal notranslate"><span class="pre">DensitySet.fragments</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.matrices"><code class="docutils literal notranslate"><span class="pre">DensitySet.matrices</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.metadata"><code class="docutils literal notranslate"><span class="pre">DensitySet.metadata</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.path"><code class="docutils literal notranslate"><span class="pre">DensitySet.path</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.total"><code class="docutils literal notranslate"><span class="pre">DensitySet.total()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.wavefunction"><code class="docutils literal notranslate"><span class="pre">DensitySet.wavefunction()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.DensitySet.wavefunction_data"><code class="docutils literal notranslate"><span class="pre">DensitySet.wavefunction_data()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.FORMAT_VERSION"><code class="docutils literal notranslate"><span class="pre">FORMAT_VERSION</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.artifact_metadata"><code class="docutils literal notranslate"><span class="pre">artifact_metadata()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.density_file_name"><code class="docutils literal notranslate"><span class="pre">density_file_name()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.density_file_names"><code class="docutils literal notranslate"><span class="pre">density_file_names()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.load_densities"><code class="docutils literal notranslate"><span class="pre">load_densities()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.artifacts.save_densities"><code class="docutils literal notranslate"><span class="pre">save_densities()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.natural_orbitals">Natural Orbitals of Density Changes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id1">Classes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id2">Functions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.NaturalOrbitals"><code class="docutils literal notranslate"><span class="pre">NaturalOrbitals</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.NaturalOrbitals.coefficients"><code class="docutils literal notranslate"><span class="pre">NaturalOrbitals.coefficients</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.NaturalOrbitals.density"><code class="docutils literal notranslate"><span class="pre">NaturalOrbitals.density()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.NaturalOrbitals.monomers"><code class="docutils literal notranslate"><span class="pre">NaturalOrbitals.monomers</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.NaturalOrbitals.occupations"><code class="docutils literal notranslate"><span class="pre">NaturalOrbitals.occupations</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.NaturalOrbitals.select"><code class="docutils literal notranslate"><span class="pre">NaturalOrbitals.select()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.SPAN_RTOL"><code class="docutils literal notranslate"><span class="pre">SPAN_RTOL</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.density_natural_orbitals"><code class="docutils literal notranslate"><span class="pre">density_natural_orbitals()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.natural_orbitals.natural_orbitals"><code class="docutils literal notranslate"><span class="pre">natural_orbitals()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.trexio_export">TREXIO Export</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id3">Functions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.trexio_export.DEFAULT_RELATIVE_CUTOFF"><code class="docutils literal notranslate"><span class="pre">DEFAULT_RELATIVE_CUTOFF</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.trexio_export.ENCODING"><code class="docutils literal notranslate"><span class="pre">ENCODING</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.trexio_export.TREXIO_INSTALL"><code class="docutils literal notranslate"><span class="pre">TREXIO_INSTALL</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.trexio_export.TREXIO_SUFFIX"><code class="docutils literal notranslate"><span class="pre">TREXIO_SUFFIX</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.trexio_export.TrexioExportError"><code class="docutils literal notranslate"><span class="pre">TrexioExportError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.trexio_export.VIAMD_MAX_ANGULAR_MOMENTUM"><code class="docutils literal notranslate"><span class="pre">VIAMD_MAX_ANGULAR_MOMENTUM</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.trexio_export.export_trexio"><code class="docutils literal notranslate"><span class="pre">export_trexio()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.trexio_export.import_trexio"><code class="docutils literal notranslate"><span class="pre">import_trexio()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.checks">Invariant Checks</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id4">Classes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id5">Functions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.checks.InvariantWarning"><code class="docutils literal notranslate"><span class="pre">InvariantWarning</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.checks.check_charge_closure"><code class="docutils literal notranslate"><span class="pre">check_charge_closure()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.checks.check_partition_of_unity"><code class="docutils literal notranslate"><span class="pre">check_partition_of_unity()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.checks.check_symmetric"><code class="docutils literal notranslate"><span class="pre">check_symmetric()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.fragments">Fragments</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id6">Classes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id7">Functions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments"><code class="docutils literal notranslate"><span class="pre">DimerFragments</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.A"><code class="docutils literal notranslate"><span class="pre">DimerFragments.A</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.B"><code class="docutils literal notranslate"><span class="pre">DimerFragments.B</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.atomic_numbers"><code class="docutils literal notranslate"><span class="pre">DimerFragments.atomic_numbers</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.check_same_system"><code class="docutils literal notranslate"><span class="pre">DimerFragments.check_same_system()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.coordinates"><code class="docutils literal notranslate"><span class="pre">DimerFragments.coordinates</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.extra"><code class="docutils literal notranslate"><span class="pre">DimerFragments.extra</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.fragment_of"><code class="docutils literal notranslate"><span class="pre">DimerFragments.fragment_of()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.fragments"><code class="docutils literal notranslate"><span class="pre">DimerFragments.fragments</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.from_dict"><code class="docutils literal notranslate"><span class="pre">DimerFragments.from_dict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.from_molecule"><code class="docutils literal notranslate"><span class="pre">DimerFragments.from_molecule()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.natom"><code class="docutils literal notranslate"><span class="pre">DimerFragments.natom</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.real"><code class="docutils literal notranslate"><span class="pre">DimerFragments.real</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.symbols"><code class="docutils literal notranslate"><span class="pre">DimerFragments.symbols</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.DimerFragments.to_dict"><code class="docutils literal notranslate"><span class="pre">DimerFragments.to_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.Fragment"><code class="docutils literal notranslate"><span class="pre">Fragment</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.Fragment.atoms"><code class="docutils literal notranslate"><span class="pre">Fragment.atoms</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.Fragment.charge"><code class="docutils literal notranslate"><span class="pre">Fragment.charge</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.Fragment.label"><code class="docutils literal notranslate"><span class="pre">Fragment.label</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.Fragment.multiplicity"><code class="docutils literal notranslate"><span class="pre">Fragment.multiplicity</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.fragments.parse_fragments"><code class="docutils literal notranslate"><span class="pre">parse_fragments()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.sapt_driver">SAPT Driver</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.sapt_driver.calc_sapt_energy"><code class="docutils literal notranslate"><span class="pre">calc_sapt_energy()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.sapt_driver.print_sapt_summary"><code class="docutils literal notranslate"><span class="pre">print_sapt_summary()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.finite_field">Finite-Field Properties</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.finite_field.calc_ff_dipole"><code class="docutils literal notranslate"><span class="pre">calc_ff_dipole()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.finite_field.calc_ff_sapt_dipole"><code class="docutils literal notranslate"><span class="pre">calc_ff_sapt_dipole()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.finite_field.calculate_ff_dipole_along_axis"><code class="docutils literal notranslate"><span class="pre">calculate_ff_dipole_along_axis()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.finite_field.calculate_ff_sapt_dipole_along_axis"><code class="docutils literal notranslate"><span class="pre">calculate_ff_sapt_dipole_along_axis()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.finite_field.finite_field_property"><code class="docutils literal notranslate"><span class="pre">finite_field_property()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.finite_field.finite_field_sapt"><code class="docutils literal notranslate"><span class="pre">finite_field_sapt()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.runner">Runner</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.runner.add_basis_dirs"><code class="docutils literal notranslate"><span class="pre">add_basis_dirs()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.runner.as_run_config"><code class="docutils literal notranslate"><span class="pre">as_run_config()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.runner.build_dimer"><code class="docutils literal notranslate"><span class="pre">build_dimer()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.runner.run"><code class="docutils literal notranslate"><span class="pre">run()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.runner.setup_psi4"><code class="docutils literal notranslate"><span class="pre">setup_psi4()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.config">Run Configuration</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.config.ConfigError"><code class="docutils literal notranslate"><span class="pre">ConfigError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig"><code class="docutils literal notranslate"><span class="pre">RunConfig</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.applied_basis_overrides"><code class="docutils literal notranslate"><span class="pre">RunConfig.applied_basis_overrides()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.basis"><code class="docutils literal notranslate"><span class="pre">RunConfig.basis</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.basis_dirs"><code class="docutils literal notranslate"><span class="pre">RunConfig.basis_dirs</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.basis_overrides"><code class="docutils literal notranslate"><span class="pre">RunConfig.basis_overrides</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.df_basis_sapt"><code class="docutils literal notranslate"><span class="pre">RunConfig.df_basis_sapt</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.df_basis_scf"><code class="docutils literal notranslate"><span class="pre">RunConfig.df_basis_scf</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.effective_psi4_options"><code class="docutils literal notranslate"><span class="pre">RunConfig.effective_psi4_options()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.functional"><code class="docutils literal notranslate"><span class="pre">RunConfig.functional</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.grac_A"><code class="docutils literal notranslate"><span class="pre">RunConfig.grac_A</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.grac_B"><code class="docutils literal notranslate"><span class="pre">RunConfig.grac_B</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.memory_gb"><code class="docutils literal notranslate"><span class="pre">RunConfig.memory_gb</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.method_tag"><code class="docutils literal notranslate"><span class="pre">RunConfig.method_tag</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.output_dir"><code class="docutils literal notranslate"><span class="pre">RunConfig.output_dir()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.output_dir_template"><code class="docutils literal notranslate"><span class="pre">RunConfig.output_dir_template</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.propsapt_options"><code class="docutils literal notranslate"><span class="pre">RunConfig.propsapt_options</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.psi4_options"><code class="docutils literal notranslate"><span class="pre">RunConfig.psi4_options</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.psi4_output"><code class="docutils literal notranslate"><span class="pre">RunConfig.psi4_output</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.reference"><code class="docutils literal notranslate"><span class="pre">RunConfig.reference</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.source"><code class="docutils literal notranslate"><span class="pre">RunConfig.source</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.tasks"><code class="docutils literal notranslate"><span class="pre">RunConfig.tasks</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.threads"><code class="docutils literal notranslate"><span class="pre">RunConfig.threads</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.config.RunConfig.to_dict"><code class="docutils literal notranslate"><span class="pre">RunConfig.to_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.config.load_config"><code class="docutils literal notranslate"><span class="pre">load_config()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.config.resolve_config"><code class="docutils literal notranslate"><span class="pre">resolve_config()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.basis_overrides">Basis Set Overrides</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.basis_overrides.apply_basis_overrides"><code class="docutils literal notranslate"><span class="pre">apply_basis_overrides()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.basis_overrides.load_basis_overrides"><code class="docutils literal notranslate"><span class="pre">load_basis_overrides()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.basis_fetch">Fetching Basis Sets</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.basis_fetch.BasisFetchError"><code class="docutils literal notranslate"><span class="pre">BasisFetchError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.basis_fetch.fetch_basis_file"><code class="docutils literal notranslate"><span class="pre">fetch_basis_file()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.cli">Command-Line Interface</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cli.build_parser"><code class="docutils literal notranslate"><span class="pre">build_parser()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cli.main"><code class="docutils literal notranslate"><span class="pre">main()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.options">propSAPT Options</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.options.PropsaptOptions"><code class="docutils literal notranslate"><span class="pre">PropsaptOptions</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.options.PropsaptOptions.__contains__"><code class="docutils literal notranslate"><span class="pre">PropsaptOptions.__contains__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.options.PropsaptOptions.__getitem__"><code class="docutils literal notranslate"><span class="pre">PropsaptOptions.__getitem__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.options.PropsaptOptions.__iter__"><code class="docutils literal notranslate"><span class="pre">PropsaptOptions.__iter__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.options.PropsaptOptions.__len__"><code class="docutils literal notranslate"><span class="pre">PropsaptOptions.__len__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.options.PropsaptOptions.get_options_dict"><code class="docutils literal notranslate"><span class="pre">PropsaptOptions.get_options_dict()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.options.check_cpscf_type"><code class="docutils literal notranslate"><span class="pre">check_cpscf_type()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.options.check_df_basis_cpscf"><code class="docutils literal notranslate"><span class="pre">check_df_basis_cpscf()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.options.check_if_valid_option"><code class="docutils literal notranslate"><span class="pre">check_if_valid_option()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.options.check_option_value"><code class="docutils literal notranslate"><span class="pre">check_option_value()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.options.get_propsapt_options"><code class="docutils literal notranslate"><span class="pre">get_propsapt_options()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.options.reset_propsapt_options"><code class="docutils literal notranslate"><span class="pre">reset_propsapt_options()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.options.set_propsapt_options"><code class="docutils literal notranslate"><span class="pre">set_propsapt_options()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.log">Logging</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.utils">Utility Functions</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.utils.CalcTimer"><code class="docutils literal notranslate"><span class="pre">CalcTimer</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.utils.CalcTimer.__enter__"><code class="docutils literal notranslate"><span class="pre">CalcTimer.__enter__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.utils.CalcTimer.__exit__"><code class="docutils literal notranslate"><span class="pre">CalcTimer.__exit__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.utils.CalcTimer.__init__"><code class="docutils literal notranslate"><span class="pre">CalcTimer.__init__()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.utils.energy_printer"><code class="docutils literal notranslate"><span class="pre">energy_printer()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.utils.format_energy"><code class="docutils literal notranslate"><span class="pre">format_energy()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.utils.package_version"><code class="docutils literal notranslate"><span class="pre">package_version()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.utils.prepare_path"><code class="docutils literal notranslate"><span class="pre">prepare_path()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.utils.trace_memory_peak"><code class="docutils literal notranslate"><span class="pre">trace_memory_peak()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.evaluate">Point Evaluation</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id8">Functions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.evaluate.evaluate_basis_functions"><code class="docutils literal notranslate"><span class="pre">evaluate_basis_functions()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.evaluate.evaluate_density"><code class="docutils literal notranslate"><span class="pre">evaluate_density()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.evaluate.evaluate_esp"><code class="docutils literal notranslate"><span class="pre">evaluate_esp()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.evaluate.evaluate_orbital"><code class="docutils literal notranslate"><span class="pre">evaluate_orbital()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.partition">Fragment Populations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id9">Classes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id10">Functions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators"><code class="docutils literal notranslate"><span class="pre">FragmentOperators</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.__init__"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.__init__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.ao_overlap"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.ao_overlap</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.charge"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.charge()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.closure_error"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.closure_error()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.dipole"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.dipole()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.first_moment"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.first_moment()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.fragments"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.fragments</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.from_grid"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.from_grid()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.nbf"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.nbf</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.overlap"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.overlap()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.FragmentOperators.population"><code class="docutils literal notranslate"><span class="pre">FragmentOperators.population()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.partition.QuadratureGrid"><code class="docutils literal notranslate"><span class="pre">QuadratureGrid</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.QuadratureGrid.atom_index"><code class="docutils literal notranslate"><span class="pre">QuadratureGrid.atom_index</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.QuadratureGrid.points"><code class="docutils literal notranslate"><span class="pre">QuadratureGrid.points</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.partition.QuadratureGrid.weights"><code class="docutils literal notranslate"><span class="pre">QuadratureGrid.weights</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.partition.becke_fragment_weights"><code class="docutils literal notranslate"><span class="pre">becke_fragment_weights()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.partition.hirshfeld_fragment_weights"><code class="docutils literal notranslate"><span class="pre">hirshfeld_fragment_weights()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.partition.molecular_grid"><code class="docutils literal notranslate"><span class="pre">molecular_grid()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.cubes">Cube Files</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube"><code class="docutils literal notranslate"><span class="pre">Cube</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.atoms"><code class="docutils literal notranslate"><span class="pre">Cube.atoms</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.comment1"><code class="docutils literal notranslate"><span class="pre">Cube.comment1</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.comment2"><code class="docutils literal notranslate"><span class="pre">Cube.comment2</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.copy"><code class="docutils literal notranslate"><span class="pre">Cube.copy()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.from_file"><code class="docutils literal notranslate"><span class="pre">Cube.from_file()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.integrate"><code class="docutils literal notranslate"><span class="pre">Cube.integrate()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.moved_charge"><code class="docutils literal notranslate"><span class="pre">Cube.moved_charge()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.n_atoms"><code class="docutils literal notranslate"><span class="pre">Cube.n_atoms</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.n_x"><code class="docutils literal notranslate"><span class="pre">Cube.n_x</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.n_y"><code class="docutils literal notranslate"><span class="pre">Cube.n_y</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.n_z"><code class="docutils literal notranslate"><span class="pre">Cube.n_z</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.origin"><code class="docutils literal notranslate"><span class="pre">Cube.origin</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.save"><code class="docutils literal notranslate"><span class="pre">Cube.save()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.volumetric_data"><code class="docutils literal notranslate"><span class="pre">Cube.volumetric_data</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.voxel_volume"><code class="docutils literal notranslate"><span class="pre">Cube.voxel_volume</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.x_vector"><code class="docutils literal notranslate"><span class="pre">Cube.x_vector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.y_vector"><code class="docutils literal notranslate"><span class="pre">Cube.y_vector</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.Cube.z_vector"><code class="docutils literal notranslate"><span class="pre">Cube.z_vector</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.add_cubes"><code class="docutils literal notranslate"><span class="pre">add_cubes()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.calculate_isocontour"><code class="docutils literal notranslate"><span class="pre">calculate_isocontour()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.cosine_similarity"><code class="docutils literal notranslate"><span class="pre">cosine_similarity()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.make_cube"><code class="docutils literal notranslate"><span class="pre">make_cube()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.prepare_grid"><code class="docutils literal notranslate"><span class="pre">prepare_grid()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.read_cube_file"><code class="docutils literal notranslate"><span class="pre">read_cube_file()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.save_cube_file"><code class="docutils literal notranslate"><span class="pre">save_cube_file()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.subtract_cubes"><code class="docutils literal notranslate"><span class="pre">subtract_cubes()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.cubes.translate_cube"><code class="docutils literal notranslate"><span class="pre">translate_cube()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../api.html#module-prop_sapt.forces">Forces</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#id11">Functions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.forces.calc_force_at_nuc"><code class="docutils literal notranslate"><span class="pre">calc_force_at_nuc()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../../api.html#prop_sapt.forces.calc_force_nuc_nuc"><code class="docutils literal notranslate"><span class="pre">calc_force_nuc_nuc()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">prop-sapt</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">prop_sapt.backends.psi4_backend</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for prop_sapt.backends.psi4_backend</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Psi4 as the backend of propSAPT.</span>
+
+<span class="sd">`Psi4Backend` runs the monomer SCFs of a dimer in the dimer-centred basis set and builds</span>
+<span class="sd">the integrals propSAPT needs, as Psi4's own SAPT does. It keeps the Psi4 objects it made</span>
+<span class="sd">(wavefunctions, `MintsHelper`, JK object), which a `Dimer` also exposes as compatibility</span>
+<span class="sd">attributes (`wfnA`, `wfnB`, `mints`, ...). The Psi4 options in place when it is built</span>
+<span class="sd">decide the calculation: `BASIS`, `DF_BASIS_SAPT`, `DF_BASIS_SCF`, `SCF_TYPE`, the</span>
+<span class="sd">convergence thresholds, and Psi4's memory (`psi4.set_memory`).</span>
+
+<span class="sd">`Psi4OutputHandler` writes the records of the `prop_sapt` logger into Psi4's output</span>
+<span class="sd">file, see `prop_sapt.log`.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">contextmanager</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">cached_property</span><span class="p">,</span> <span class="n">wraps</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">overload</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">opt_einsum</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">oe</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">psi4</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">psi4.driver.p4util</span><span class="w"> </span><span class="kn">import</span> <span class="n">message_box</span><span class="p">,</span> <span class="n">OptionsState</span><span class="p">,</span> <span class="n">OptionsStateCM</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">..fragments</span><span class="w"> </span><span class="kn">import</span> <span class="n">DimerFragments</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">MONOMERS</span><span class="p">,</span> <span class="n">Backend</span><span class="p">,</span> <span class="n">MonomerReference</span><span class="p">,</span> <span class="n">check_reference</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.psi4_basis</span><span class="w"> </span><span class="kn">import</span> <span class="n">Psi4Basis</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<span class="nd">@overload</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">psi4_energy</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">return_wfn</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="kc">False</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span> <span class="o">...</span>
+
+
+<span class="nd">@overload</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">psi4_energy</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">return_wfn</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="kc">True</span><span class="p">],</span> <span class="o">**</span><span class="n">kwargs</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Wavefunction</span><span class="p">]:</span> <span class="o">...</span>
+
+
+<span class="nd">@wraps</span><span class="p">(</span><span class="n">psi4</span><span class="o">.</span><span class="n">energy</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">psi4_energy</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">return_wfn</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Wavefunction</span><span class="p">]:</span>
+    <span class="c1"># SAVE_JK keeps the JK object on the wavefunction, which CPSCF (`cphf_Hx`) needs;</span>
+    <span class="c1"># the user's setting is restored afterwards, as Psi4's own SAPT does</span>
+    <span class="n">optstash</span> <span class="o">=</span> <span class="n">OptionsState</span><span class="p">([</span><span class="s2">"SAVE_JK"</span><span class="p">],</span> <span class="p">[</span><span class="s2">"SCF"</span><span class="p">,</span> <span class="s2">"SAVE_JK"</span><span class="p">])</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">set_global_option</span><span class="p">(</span><span class="s2">"SAVE_JK"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">set_local_option</span><span class="p">(</span><span class="s2">"SCF"</span><span class="p">,</span> <span class="s2">"SAVE_JK"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">psi4</span><span class="o">.</span><span class="n">energy</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">return_wfn</span><span class="o">=</span><span class="n">return_wfn</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">optstash</span><span class="o">.</span><span class="n">restore</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="jk_memory_doubles">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.jk_memory_doubles">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">jk_memory_doubles</span><span class="p">(</span><span class="n">memory</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Memory of the JK object `Psi4Backend` builds, in doubles, the unit of</span>
+<span class="sd">    `JK.set_memory`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        memory (float | None, optional): Memory in GB, from the deprecated</span>
+<span class="sd">            `Dimer(memory=...)`. None, the default, takes Psi4's memory</span>
+<span class="sd">            (`psi4.set_memory`) times `SCF_MEM_SAFETY_FACTOR`, as Psi4's SCF does for</span>
+<span class="sd">            its own JK object.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        int: Memory in doubles (8 bytes each).</span>
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="n">memory</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">safety_factor</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">get_global_option</span><span class="p">(</span><span class="s2">"SCF_MEM_SAFETY_FACTOR"</span><span class="p">)</span>
+        <span class="n">memory_bytes</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">get_memory</span><span class="p">()</span> <span class="o">*</span> <span class="n">safety_factor</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">memory_bytes</span> <span class="o">=</span> <span class="n">memory</span> <span class="o">*</span> <span class="mf">1e9</span>
+
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">memory_bytes</span> <span class="o">/</span> <span class="mi">8</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="changed_psi4_options">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.changed_psi4_options">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">changed_psi4_options</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The Psi4 options changed from their defaults, None if Psi4 cannot list them."""</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">psi4.driver.p4util</span><span class="w"> </span><span class="kn">import</span> <span class="n">prepare_options_for_set_options</span>
+    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="k">return</span> <span class="n">prepare_options_for_set_options</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="warn_of_ecps">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.warn_of_ecps">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">warn_of_ecps</span><span class="p">(</span><span class="n">basisset</span><span class="p">:</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">BasisSet</span><span class="p">,</span> <span class="n">stacklevel</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Warn if a basis set has effective core potentials (ECPs), and log the same message.</span>
+<span class="sd">    propSAPT is all-electron: the potentials of the monomers (`MonomerReference.V`) are</span>
+<span class="sd">    those of their nuclei, without the ECP operators, and Psi4 sets the nuclear charges</span>
+<span class="sd">    of the dimer back to the full ones when the fitting basis sets are built.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        basisset (psi4.core.BasisSet): The basis set, on the atoms of its molecule.</span>
+<span class="sd">        stacklevel (int, optional): Stack level of the warning, as in `warnings.warn`.</span>
+<span class="sd">            Defaults to the caller of this function.</span>
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">basisset</span><span class="o">.</span><span class="n">has_ECP</span><span class="p">():</span>
+        <span class="k">return</span>
+
+    <span class="n">molecule</span> <span class="o">=</span> <span class="n">basisset</span><span class="o">.</span><span class="n">molecule</span><span class="p">()</span>
+    <span class="n">elements</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">molecule</span><span class="o">.</span><span class="n">symbol</span><span class="p">(</span><span class="n">atom</span><span class="p">)</span><span class="o">.</span><span class="n">capitalize</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">atom</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">molecule</span><span class="o">.</span><span class="n">natom</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">basisset</span><span class="o">.</span><span class="n">n_ecp_core</span><span class="p">(</span><span class="n">molecule</span><span class="o">.</span><span class="n">label</span><span class="p">(</span><span class="n">atom</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">0</span>
+    <span class="p">}</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"The basis set has effective core potentials (ECPs), on "</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">elements</span><span class="p">))</span><span class="si">}</span><span class="s2">. propSAPT is all-electron and may not perform "</span>
+        <span class="s2">"well with them: the electrostatic energy takes the full nuclear charges, and "</span>
+        <span class="s2">"the ECP operators are left out of the monomer potentials."</span>
+    <span class="p">)</span>
+    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="ne">UserWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="n">stacklevel</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="n">message</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="Psi4OutputFormatter">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4OutputFormatter">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Psi4OutputFormatter</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">Formatter</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The message alone, after its level ("Warning: ...") for warnings and errors."""</span>
+
+<div class="viewcode-block" id="Psi4OutputFormatter.format">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4OutputFormatter.format">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">format</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">logging</span><span class="o">.</span><span class="n">LogRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">levelno</span> <span class="o">&gt;=</span> <span class="n">logging</span><span class="o">.</span><span class="n">WARNING</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">levelname</span><span class="o">.</span><span class="n">capitalize</span><span class="p">()</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
+
+        <span class="k">return</span> <span class="n">text</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="Psi4OutputHandler">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4OutputHandler">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Psi4OutputHandler</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">Handler</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Writes each log record into Psi4's output file, ended by a newline. `prop_sapt.log`</span>
+<span class="sd">    gives it the records of the `prop_sapt` logger."""</span>
+
+    <span class="c1"># marks the handler of this module across reloads, which create a new class</span>
+    <span class="n">_prop_sapt_psi4_output</span> <span class="o">=</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">level</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">NOTSET</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">level</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">setFormatter</span><span class="p">(</span><span class="n">Psi4OutputFormatter</span><span class="p">())</span>
+
+<div class="viewcode-block" id="Psi4OutputHandler.emit">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4OutputHandler.emit">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">emit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">logging</span><span class="o">.</span><span class="n">LogRecord</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">print_out</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">handleError</span><span class="p">(</span><span class="n">record</span><span class="p">)</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="Psi4Backend">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Psi4Backend</span><span class="p">(</span><span class="n">Backend</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Psi4's reference calculation of a dimer: the SCFs of monomers A and B in the</span>
+<span class="sd">    dimer-centred basis set, the integrals of the dimer and Psi4's J/K objects.</span>
+
+<span class="sd">    Building it runs the calculation: the geometry becomes Psi4's active molecule, and</span>
+<span class="sd">    the SCFs follow the Psi4 options in place. The dimer is kept in its input frame (no</span>
+<span class="sd">    reorientation, symmetry c1).</span>
+
+<span class="sd">    Attributes:</span>
+<span class="sd">        molecule (psi4.core.Molecule): The dimer.</span>
+<span class="sd">        wavefunctions (dict[str, psi4.core.Wavefunction]): Monomer SCF wavefunctions by</span>
+<span class="sd">            monomer, "A" and "B".</span>
+<span class="sd">        dimer_wfn (psi4.core.Wavefunction): Wavefunction of the dimer basis set, without</span>
+<span class="sd">            an SCF.</span>
+<span class="sd">        mints (psi4.core.MintsHelper): Integrals of the dimer basis set.</span>
+<span class="sd">        jk (psi4.core.JK): J/K object of the dimer basis set (density fitted in</span>
+<span class="sd">            `DF_BASIS_SCF` or exact, as `SCF_TYPE` says).</span>
+<span class="sd">        jk_memory (int): Memory of the J/K objects, in doubles.</span>
+<span class="sd">        memory (float): The same in GB.</span>
+<span class="sd">        psi4_options (dict | None): The Psi4 options changed from their defaults when</span>
+<span class="sd">            the dimer was built, before the SCFs changed any.</span>
+<span class="sd">        fitting_bases (dict[str, str]): The fitting basis sets as built</span>
+<span class="sd">            (``basis.blend()``), by option: "DF_BASIS_SAPT" and "DF_BASIS_SCF".</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        geometry (str): Dimer geometry in Psi4 format, with monomers A and B as its</span>
+<span class="sd">            first two fragments; any further fragments are ghost atoms.</span>
+<span class="sd">        reference (str, optional): "RHF" or "RKS". Defaults to "RHF".</span>
+<span class="sd">        functional (str | None, optional): Functional of an RKS reference, required for</span>
+<span class="sd">            it. Defaults to None.</span>
+<span class="sd">        grac_A (float | None, optional): GRAC shift of monomer A (Psi4's</span>
+<span class="sd">            `dft_grac_shift`). Defaults to no shift.</span>
+<span class="sd">        grac_B (float | None, optional): GRAC shift of monomer B. Defaults to no shift.</span>
+<span class="sd">        memory (float | None, optional): Memory of the J/K objects in GB, see</span>
+<span class="sd">            `jk_memory_doubles`. Defaults to Psi4's memory.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If frozen core is set, the reference is not supported or is RKS</span>
+<span class="sd">            without a functional, the geometry has fewer than two fragments, or a</span>
+<span class="sd">            monomer is not a singlet; all before any SCF is run.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">geometry</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">reference</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"RHF"</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">functional</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">grac_A</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">grac_B</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">memory</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">):</span>
+
+        <span class="n">tstart_backend</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+
+        <span class="c1"># create Psi4 Molecule object</span>
+        <span class="n">dimer</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">geometry</span><span class="p">(</span><span class="n">geometry</span><span class="p">)</span>
+        <span class="n">dimer</span><span class="o">.</span><span class="n">print_out_in_angstrom</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">molecule</span> <span class="o">=</span> <span class="n">dimer</span>
+
+        <span class="c1"># the Psi4 options the dimer is built with, before the monomer SCFs change any</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">psi4_options</span> <span class="o">=</span> <span class="n">changed_psi4_options</span><span class="p">()</span>
+
+        <span class="c1"># propSAPT is all-electron: reject frozen core instead of ignoring it</span>
+        <span class="k">if</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">get_global_option</span><span class="p">(</span><span class="s2">"FREEZE_CORE"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"FALSE"</span><span class="p">,</span> <span class="s2">"0"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"propSAPT does not support frozen core; set FREEZE_CORE to false."</span>
+            <span class="p">)</span>
+
+        <span class="n">check_reference</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">reference</span> <span class="o">==</span> <span class="s2">"RKS"</span> <span class="ow">and</span> <span class="n">functional</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"An RKS reference needs a functional."</span><span class="p">)</span>
+
+        <span class="n">dimer</span><span class="o">.</span><span class="n">reset_point_group</span><span class="p">(</span><span class="s2">"c1"</span><span class="p">)</span>
+        <span class="n">dimer</span><span class="o">.</span><span class="n">fix_orientation</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">dimer</span><span class="o">.</span><span class="n">fix_com</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">dimer</span><span class="o">.</span><span class="n">update_geometry</span><span class="p">()</span>
+        <span class="n">nfrags</span> <span class="o">=</span> <span class="n">dimer</span><span class="o">.</span><span class="n">nfragments</span><span class="p">()</span>
+
+        <span class="k">if</span> <span class="n">nfrags</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Found </span><span class="si">{</span><span class="n">nfrags</span><span class="si">:</span><span class="s2">d</span><span class="si">}</span><span class="s2"> fragments, must be at least 2."</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">nfrags</span> <span class="o">&gt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Found </span><span class="si">{</span><span class="n">nfrags</span><span class="si">:</span><span class="s2">d</span><span class="si">}</span><span class="s2"> fragments, using first 2 as monomers, "</span>
+                <span class="s2">"and the rest as extra basis functions (ghosts)."</span>
+            <span class="p">)</span>
+
+        <span class="c1"># Grab monomers in DCBS</span>
+        <span class="n">monomerA</span> <span class="o">=</span> <span class="n">dimer</span><span class="o">.</span><span class="n">extract_subsets</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">nfrags</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)])</span>
+        <span class="n">monomerA</span><span class="o">.</span><span class="n">set_name</span><span class="p">(</span><span class="s2">"monomerA"</span><span class="p">)</span>
+        <span class="n">monomerB</span> <span class="o">=</span> <span class="n">dimer</span><span class="o">.</span><span class="n">extract_subsets</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">nfrags</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)])</span>
+        <span class="n">monomerB</span><span class="o">.</span><span class="n">set_name</span><span class="p">(</span><span class="s2">"monomerB"</span><span class="p">)</span>
+        <span class="n">monomer_molecules</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"A"</span><span class="p">:</span> <span class="n">monomerA</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">:</span> <span class="n">monomerB</span><span class="p">}</span>
+
+        <span class="c1"># closed-shell references only, fail before any SCF is run</span>
+        <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">MONOMERS</span><span class="p">:</span>
+            <span class="n">mult</span> <span class="o">=</span> <span class="n">monomer_molecules</span><span class="p">[</span><span class="n">label</span><span class="p">]</span><span class="o">.</span><span class="n">multiplicity</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">mult</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Monomer </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> has multiplicity </span><span class="si">{</span><span class="n">mult</span><span class="si">}</span><span class="s2">, "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">reference</span><span class="si">}</span><span class="s2"> reference requires singlet monomers."</span>
+                <span class="p">)</span>
+
+        <span class="c1"># Compute monomer properties</span>
+        <span class="n">grac</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"A"</span><span class="p">:</span> <span class="n">grac_A</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">:</span> <span class="n">grac_B</span><span class="p">}</span>
+        <span class="n">energies</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">potentials</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">wavefunctions</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">MONOMERS</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="n">message_box</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Monomer </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">reference</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">))</span>
+            <span class="n">tstart</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">reference</span> <span class="o">==</span> <span class="s2">"RHF"</span><span class="p">:</span>
+                <span class="n">energies</span><span class="p">[</span><span class="n">label</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">wavefunctions</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="n">psi4_energy</span><span class="p">(</span>
+                    <span class="s2">"SCF"</span><span class="p">,</span> <span class="n">return_wfn</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">molecule</span><span class="o">=</span><span class="n">monomer_molecules</span><span class="p">[</span><span class="n">label</span><span class="p">]</span>
+                <span class="p">)</span>
+            <span class="k">elif</span> <span class="n">reference</span> <span class="o">==</span> <span class="s2">"RKS"</span><span class="p">:</span>
+                <span class="k">with</span> <span class="n">OptionsStateCM</span><span class="p">([</span><span class="s2">"dft_grac_shift"</span><span class="p">]):</span>
+                    <span class="k">if</span> <span class="n">grac</span><span class="p">[</span><span class="n">label</span><span class="p">]:</span>
+                        <span class="n">psi4</span><span class="o">.</span><span class="n">set_options</span><span class="p">({</span><span class="s2">"dft_grac_shift"</span><span class="p">:</span> <span class="n">grac</span><span class="p">[</span><span class="n">label</span><span class="p">]})</span>
+                    <span class="k">else</span><span class="p">:</span>
+                        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                            <span class="sa">f</span><span class="s2">"GRAC shift for monomer </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> not specified; "</span>
+                            <span class="s2">"running without GRAC."</span>
+                        <span class="p">)</span>
+                    <span class="n">energies</span><span class="p">[</span><span class="n">label</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">wavefunctions</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="n">psi4_energy</span><span class="p">(</span>
+                        <span class="n">functional</span><span class="p">,</span> <span class="n">return_wfn</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">molecule</span><span class="o">=</span><span class="n">monomer_molecules</span><span class="p">[</span><span class="n">label</span><span class="p">]</span>
+                    <span class="p">)</span>
+            <span class="n">potentials</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span>
+                <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">MintsHelper</span><span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">wavefunctions</span><span class="p">[</span><span class="n">label</span><span class="p">]</span><span class="o">.</span><span class="n">basisset</span><span class="p">()</span>
+                <span class="p">)</span><span class="o">.</span><span class="n">ao_potential</span><span class="p">()</span>
+            <span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">reference</span><span class="si">}</span><span class="s2"> for monomer </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> finished in "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">tstart</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> seconds."</span>
+            <span class="p">)</span>
+
+        <span class="c1"># Setup a few variables</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">jk_memory</span> <span class="o">=</span> <span class="n">jk_memory_doubles</span><span class="p">(</span><span class="n">memory</span><span class="p">)</span>  <span class="c1"># in doubles</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">memory</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">jk_memory</span> <span class="o">*</span> <span class="mi">8</span> <span class="o">/</span> <span class="mf">1e9</span>  <span class="c1"># the same in GB</span>
+
+        <span class="n">monomers</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">MONOMERS</span><span class="p">:</span>
+            <span class="n">wfn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">wavefunctions</span><span class="p">[</span><span class="n">label</span><span class="p">]</span>
+            <span class="n">monomers</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="n">MonomerReference</span><span class="p">(</span>
+                <span class="n">C</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">wfn</span><span class="o">.</span><span class="n">Ca</span><span class="p">()),</span>
+                <span class="n">eps</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">wfn</span><span class="o">.</span><span class="n">epsilon_a</span><span class="p">()),</span>
+                <span class="n">ndocc</span><span class="o">=</span><span class="n">wfn</span><span class="o">.</span><span class="n">doccpi</span><span class="p">()[</span><span class="mi">0</span><span class="p">],</span>
+                <span class="n">V</span><span class="o">=</span><span class="n">potentials</span><span class="p">[</span><span class="n">label</span><span class="p">],</span>
+                <span class="n">energy</span><span class="o">=</span><span class="n">energies</span><span class="p">[</span><span class="n">label</span><span class="p">],</span>
+                <span class="n">nuclear_repulsion</span><span class="o">=</span><span class="n">monomer_molecules</span><span class="p">[</span><span class="n">label</span><span class="p">]</span><span class="o">.</span><span class="n">nuclear_repulsion_energy</span><span class="p">(),</span>
+            <span class="p">)</span>
+
+        <span class="c1">### Compute DF ERIs for dimer basis</span>
+        <span class="n">tstart</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Compute DF integrals for dimer-centered basis..."</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Wavefunction</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+            <span class="n">dimer</span><span class="p">,</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">get_global_option</span><span class="p">(</span><span class="s2">"BASIS"</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mints</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">MintsHelper</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">())</span>
+        <span class="c1"># attributed to the caller of `Dimer(...)`</span>
+        <span class="n">warn_of_ecps</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">(),</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span>
+
+        <span class="c1"># DF integrals in AO</span>
+        <span class="n">aux_basis</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">BasisSet</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">molecule</span><span class="p">(),</span>
+            <span class="n">target</span><span class="o">=</span><span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">get_global_option</span><span class="p">(</span><span class="s2">"DF_BASIS_SAPT"</span><span class="p">),</span>
+            <span class="n">other</span><span class="o">=</span><span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">get_global_option</span><span class="p">(</span><span class="s2">"DF_BASIS_SAPT"</span><span class="p">),</span>
+            <span class="n">fitrole</span><span class="o">=</span><span class="s2">"RIFIT"</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">aux_basis</span><span class="o">.</span><span class="n">print_out</span><span class="p">()</span>
+        <span class="c1"># the fitting bases as built, not the options naming them</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fitting_bases</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"DF_BASIS_SAPT"</span><span class="p">:</span> <span class="n">aux_basis</span><span class="o">.</span><span class="n">blend</span><span class="p">()}</span>
+        <span class="n">zero_basis</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">BasisSet</span><span class="o">.</span><span class="n">zero_ao_basis_set</span><span class="p">()</span>
+        <span class="n">metric</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mints</span><span class="o">.</span><span class="n">ao_eri</span><span class="p">(</span><span class="n">aux_basis</span><span class="p">,</span> <span class="n">zero_basis</span><span class="p">,</span> <span class="n">aux_basis</span><span class="p">,</span> <span class="n">zero_basis</span><span class="p">)</span>
+        <span class="n">metric</span><span class="o">.</span><span class="n">power</span><span class="p">(</span><span class="o">-</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0e-14</span><span class="p">)</span>
+        <span class="n">metric</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">metric</span><span class="p">)</span>
+        <span class="n">Ppq</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mints</span><span class="o">.</span><span class="n">ao_eri</span><span class="p">(</span>
+            <span class="n">aux_basis</span><span class="p">,</span>
+            <span class="n">zero_basis</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">(),</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">(),</span>
+        <span class="p">)</span>
+        <span class="n">Ppq</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">Ppq</span><span class="p">)</span>
+        <span class="n">Qpq</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">oe</span><span class="o">.</span><span class="n">contract</span><span class="p">(</span><span class="s2">"QP,Ppq-&gt;Qpq"</span><span class="p">,</span> <span class="n">metric</span><span class="p">,</span> <span class="n">Ppq</span><span class="p">))</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"... DF integrals finished in </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">tstart</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> seconds."</span><span class="p">)</span>
+
+        <span class="c1"># JK object</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Initialize JK objects..."</span><span class="p">)</span>
+        <span class="n">tstart</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+        <span class="n">aux_basis</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">BasisSet</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">molecule</span><span class="p">(),</span>
+            <span class="s2">"DF_BASIS_SCF"</span><span class="p">,</span>
+            <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">get_option</span><span class="p">(</span><span class="s2">"SCF"</span><span class="p">,</span> <span class="s2">"DF_BASIS_SCF"</span><span class="p">),</span>
+            <span class="s2">"JKFIT"</span><span class="p">,</span>
+            <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">get_global_option</span><span class="p">(</span><span class="s2">"BASIS"</span><span class="p">),</span>
+            <span class="n">puream</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">()</span><span class="o">.</span><span class="n">has_puream</span><span class="p">(),</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">fitting_bases</span><span class="p">[</span><span class="s2">"DF_BASIS_SCF"</span><span class="p">]</span> <span class="o">=</span> <span class="n">aux_basis</span><span class="o">.</span><span class="n">blend</span><span class="p">()</span>
+        <span class="c1"># also the default fitting basis of the "DF" CPSCF, see `build_cpscf_jk`</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_df_basis_scf</span> <span class="o">=</span> <span class="n">aux_basis</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">jk</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">JK</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">(),</span> <span class="n">aux_basis</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">jk</span><span class="o">.</span><span class="n">set_memory</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jk_memory</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">jk</span><span class="o">.</span><span class="n">initialize</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"...initialized JK objects in </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">tstart</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> seconds."</span><span class="p">)</span>
+
+        <span class="c1"># Overlap matrix in AO</span>
+        <span class="n">S</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mints</span><span class="o">.</span><span class="n">ao_overlap</span><span class="p">())</span>
+
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="n">reference</span><span class="o">=</span><span class="n">reference</span><span class="p">,</span>
+            <span class="n">monomers</span><span class="o">=</span><span class="n">monomers</span><span class="p">,</span>
+            <span class="n">S</span><span class="o">=</span><span class="n">S</span><span class="p">,</span>
+            <span class="n">Qpq</span><span class="o">=</span><span class="n">Qpq</span><span class="p">,</span>
+            <span class="n">nuclear_repulsion</span><span class="o">=</span><span class="n">dimer</span><span class="o">.</span><span class="n">nuclear_repulsion_energy</span><span class="p">(),</span>
+            <span class="n">fragments</span><span class="o">=</span><span class="n">DimerFragments</span><span class="o">.</span><span class="n">from_molecule</span><span class="p">(</span><span class="n">dimer</span><span class="p">),</span>
+            <span class="n">functional</span><span class="o">=</span><span class="n">functional</span><span class="p">,</span>
+            <span class="n">grac_A</span><span class="o">=</span><span class="n">grac_A</span><span class="p">,</span>
+            <span class="n">grac_B</span><span class="o">=</span><span class="n">grac_B</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"...finished the Psi4 calculations in "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">tstart_backend</span><span class="si">:</span><span class="s2">5.2f</span><span class="si">}</span><span class="s2"> seconds."</span>
+        <span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">basisset</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">BasisSet</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The dimer basis set, the one the backend was built with."""</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">dimer_wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">()</span>
+
+    <span class="nd">@cached_property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">basis</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Psi4Basis</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The dimer basis set to analyse AO matrices with, see `Backend.basis`."""</span>
+
+        <span class="k">return</span> <span class="n">Psi4Basis</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">basisset</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Psi4Backend.compute_jk">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.compute_jk">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_jk</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">lefts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="n">rights</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""J and K matrices of the pairs (C_left, C_right), with the J/K object `jk`, see</span>
+<span class="sd">        `Backend.compute_jk`."""</span>
+
+        <span class="c1"># the J/K object keeps its inputs until cleared: a failed build must not leave</span>
+        <span class="c1"># them for the next one, which would return their J and K matrices too</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">Cl</span><span class="p">,</span> <span class="n">Cr</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">lefts</span><span class="p">,</span> <span class="n">rights</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">jk</span><span class="o">.</span><span class="n">C_left_add</span><span class="p">(</span><span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Matrix</span><span class="o">.</span><span class="n">from_array</span><span class="p">(</span><span class="n">Cl</span><span class="p">))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">jk</span><span class="o">.</span><span class="n">C_right_add</span><span class="p">(</span><span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Matrix</span><span class="o">.</span><span class="n">from_array</span><span class="p">(</span><span class="n">Cr</span><span class="p">))</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">jk</span><span class="o">.</span><span class="n">compute</span><span class="p">()</span>
+
+            <span class="n">J_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">J</span><span class="p">)</span> <span class="k">for</span> <span class="n">J</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">jk</span><span class="o">.</span><span class="n">J</span><span class="p">()]</span>
+            <span class="n">K_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">K</span><span class="p">)</span> <span class="k">for</span> <span class="n">K</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">jk</span><span class="o">.</span><span class="n">K</span><span class="p">()]</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">jk</span><span class="o">.</span><span class="n">C_clear</span><span class="p">()</span>
+
+        <span class="k">return</span> <span class="n">J_list</span><span class="p">,</span> <span class="n">K_list</span></div>
+
+
+<div class="viewcode-block" id="Psi4Backend.orbital_hessian_product">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.orbital_hessian_product">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">orbital_hessian_product</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">monomer</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">vectors</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+        <span class="n">cpscf_jk</span><span class="p">:</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">JK</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Products of the orbital Hessian of `monomer` with (ov) `vectors`, see</span>
+<span class="sd">        `Backend.orbital_hessian_product`. Psi4's `cphf_Hx` gives them, with the</span>
+<span class="sd">        opposite sign, taking the J and K matrices from the monomer wavefunction's J/K</span>
+<span class="sd">        object; `cpscf_jk` takes its place for the call."""</span>
+
+        <span class="n">wfn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">wavefunctions</span><span class="p">[</span><span class="n">monomer</span><span class="p">]</span>
+        <span class="n">matrices</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">Matrix</span><span class="o">.</span><span class="n">from_array</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">x</span><span class="p">))</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">vectors</span>
+        <span class="p">]</span>
+
+        <span class="c1"># `cphf_Hx` takes the J and K matrices from the wavefunction's J/K object</span>
+        <span class="n">swap_jk</span> <span class="o">=</span> <span class="n">cpscf_jk</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">swap_jk</span><span class="p">:</span>
+            <span class="n">scf_jk</span> <span class="o">=</span> <span class="n">wfn</span><span class="o">.</span><span class="n">jk</span><span class="p">()</span>
+            <span class="n">wfn</span><span class="o">.</span><span class="n">set_jk</span><span class="p">(</span><span class="n">cpscf_jk</span><span class="p">)</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">products</span> <span class="o">=</span> <span class="n">wfn</span><span class="o">.</span><span class="n">cphf_Hx</span><span class="p">(</span><span class="n">matrices</span><span class="p">)</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">swap_jk</span><span class="p">:</span>
+                <span class="n">wfn</span><span class="o">.</span><span class="n">set_jk</span><span class="p">(</span><span class="n">scf_jk</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="p">[</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">product</span><span class="p">)</span> <span class="k">for</span> <span class="n">product</span> <span class="ow">in</span> <span class="n">products</span><span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="Psi4Backend.build_cpscf_jk">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.build_cpscf_jk">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">build_cpscf_jk</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">cpscf_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">df_basis</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">JK</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        J/K object for CPSCF solves of type `cpscf_type`, shared by both monomers, see</span>
+<span class="sd">        `Backend.build_cpscf_jk`.</span>
+
+<span class="sd">        It is set up as Psi4's SCF sets up its own (`initialize_jk`), with the memory of</span>
+<span class="sd">        the backend's J/K object, `jk_memory`. The "DF" one is MemDFJK if it fits in</span>
+<span class="sd">        that memory and DiskDFJK otherwise, as for Psi4's `SCF_TYPE` "DF".</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            cpscf_type (str): "DIRECT" or "DF".</span>
+<span class="sd">            df_basis (str | None, optional): Fitting basis of "DF". Defaults to the</span>
+<span class="sd">                dimer's `DF_BASIS_SCF` fitting basis (see `fitting_bases`): the one of</span>
+<span class="sd">                Psi4's `DF_BASIS_SCF` when the dimer was built, or else the JKFIT basis</span>
+<span class="sd">                of its orbital basis.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            psi4.core.JK | None: The J/K object, or None if the monomer SCF's J/K</span>
+<span class="sd">                objects are of this type already ("DF" only without `df_basis`).</span>
+<span class="sd">        """</span>
+
+        <span class="n">scf_jk_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">wfn</span><span class="o">.</span><span class="n">jk</span><span class="p">()</span><span class="o">.</span><span class="n">name</span><span class="p">()</span> <span class="k">for</span> <span class="n">wfn</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">wavefunctions</span><span class="o">.</span><span class="n">values</span><span class="p">()}</span>
+        <span class="k">if</span> <span class="n">cpscf_type</span> <span class="o">==</span> <span class="s2">"DIRECT"</span> <span class="ow">and</span> <span class="n">scf_jk_names</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"DirectJK"</span><span class="p">}:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">cpscf_type</span> <span class="o">==</span> <span class="s2">"DF"</span>
+            <span class="ow">and</span> <span class="n">df_basis</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">scf_jk_names</span> <span class="o">&lt;=</span> <span class="p">{</span><span class="s2">"MemDFJK"</span><span class="p">,</span> <span class="s2">"DiskDFJK"</span><span class="p">}</span>
+        <span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="c1"># the monomers share the dimer basis set (ghost atoms), as in Psi4's SAPT</span>
+        <span class="n">wfn</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">wavefunctions</span><span class="p">[</span><span class="s2">"A"</span><span class="p">]</span>
+        <span class="n">aux</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">cpscf_type</span> <span class="o">==</span> <span class="s2">"DF"</span> <span class="ow">and</span> <span class="n">df_basis</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">aux</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_df_basis_scf</span>
+        <span class="k">elif</span> <span class="n">cpscf_type</span> <span class="o">==</span> <span class="s2">"DF"</span><span class="p">:</span>
+            <span class="c1"># a named fitting basis covers every atom; Psi4 only needs a valid orbital</span>
+            <span class="c1"># basis name next to it, the dimer's, not the options at this solve</span>
+            <span class="n">aux</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">BasisSet</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+                <span class="n">wfn</span><span class="o">.</span><span class="n">molecule</span><span class="p">(),</span>
+                <span class="s2">"DF_BASIS_SCF"</span><span class="p">,</span>
+                <span class="n">df_basis</span><span class="p">,</span>
+                <span class="s2">"JKFIT"</span><span class="p">,</span>
+                <span class="n">wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">()</span><span class="o">.</span><span class="n">name</span><span class="p">(),</span>
+                <span class="n">puream</span><span class="o">=</span><span class="n">wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">()</span><span class="o">.</span><span class="n">has_puream</span><span class="p">(),</span>
+            <span class="p">)</span>
+
+        <span class="n">tstart</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Initialize the </span><span class="si">{</span><span class="n">cpscf_type</span><span class="si">}</span><span class="s2"> J/K object of CPSCF..."</span><span class="p">)</span>
+        <span class="n">jk</span> <span class="o">=</span> <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">JK</span><span class="o">.</span><span class="n">build</span><span class="p">(</span>
+            <span class="n">wfn</span><span class="o">.</span><span class="n">basisset</span><span class="p">(),</span>
+            <span class="n">aux</span><span class="o">=</span><span class="n">aux</span><span class="p">,</span>
+            <span class="n">jk_type</span><span class="o">=</span><span class="n">cpscf_type</span><span class="p">,</span>
+            <span class="n">do_wK</span><span class="o">=</span><span class="n">wfn</span><span class="o">.</span><span class="n">functional</span><span class="p">()</span><span class="o">.</span><span class="n">is_x_lrc</span><span class="p">(),</span>
+            <span class="n">memory</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">jk_memory</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="c1"># `initialize_jk` also puts the J/K object on the wavefunction</span>
+        <span class="n">scf_jk</span> <span class="o">=</span> <span class="n">wfn</span><span class="o">.</span><span class="n">jk</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">wfn</span><span class="o">.</span><span class="n">initialize_jk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">jk_memory</span><span class="p">,</span> <span class="n">jk</span><span class="o">=</span><span class="n">jk</span><span class="p">)</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">wfn</span><span class="o">.</span><span class="n">set_jk</span><span class="p">(</span><span class="n">scf_jk</span><span class="p">)</span>
+
+        <span class="n">fitting</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", fitting basis </span><span class="si">{</span><span class="n">aux</span><span class="o">.</span><span class="n">name</span><span class="p">()</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">aux</span><span class="o">.</span><span class="n">nbf</span><span class="p">()</span><span class="si">}</span><span class="s2"> functions)"</span> <span class="k">if</span> <span class="n">aux</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"...initialized </span><span class="si">{</span><span class="n">jk</span><span class="o">.</span><span class="n">name</span><span class="p">()</span><span class="si">}{</span><span class="n">fitting</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">tstart</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> seconds."</span>
+        <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">jk</span></div>
+
+
+<div class="viewcode-block" id="Psi4Backend.dipole_integrals">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.dipole_integrals">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">dipole_integrals</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""AO dipole integrals (`MintsHelper.ao_dipole`), see</span>
+<span class="sd">        `Backend.dipole_integrals`."""</span>
+
+        <span class="k">return</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">component</span><span class="p">)</span> <span class="k">for</span> <span class="n">component</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">mints</span><span class="o">.</span><span class="n">ao_dipole</span><span class="p">()]</span></div>
+
+
+<div class="viewcode-block" id="Psi4Backend.nuclear_dipole">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.nuclear_dipole">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">nuclear_dipole</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Nuclear dipole moment (`Molecule.nuclear_dipole`), see</span>
+<span class="sd">        `Backend.nuclear_dipole`."""</span>
+
+        <span class="n">dipole</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">molecule</span><span class="o">.</span><span class="n">nuclear_dipole</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">dipole</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">dipole</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">dipole</span><span class="p">[</span><span class="mi">2</span><span class="p">]])</span></div>
+
+
+<div class="viewcode-block" id="Psi4Backend.clean_scratch">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.clean_scratch">[docs]</a>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">clean_scratch</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Remove Psi4's scratch files (`psi4.core.clean`)."""</span>
+
+        <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">clean</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="Psi4Backend.timer">
+<a class="viewcode-back" href="../../../api.html#prop_sapt.backends.psi4_backend.Psi4Backend.timer">[docs]</a>
+    <span class="nd">@staticmethod</span>
+    <span class="nd">@contextmanager</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">timer</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Context between Psi4's `tstart` and `tstop`, which write the time it took into</span>
+<span class="sd">        Psi4's output file. Psi4 has one such timer: a nested context restarts it."""</span>
+
+        <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">tstart</span><span class="p">()</span>
+        <span class="c1"># no tstop for a calculation that raised, as before propSAPT had backends</span>
+        <span class="k">yield</span>
+        <span class="n">psi4</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">tstop</span><span class="p">()</span></div>
+</div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Bartosz Tyrcha.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
