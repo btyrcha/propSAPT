@@ -183,3 +183,7 @@ The short version, for disclosures; the log below has the detail.
 ### 2026-12-02
 
 - Added a pre-commit configuration (`.pre-commit-config.yaml`), adapted from a suggested setup after reviewing it against the repository.
+
+### 2026-12-15
+
+- Diagnosed a test failure on an arm64 Mac (`test_orbital_shapes_and_values`: `C[:, 0]` and `C[:, [0]]` differed in the last bit because numpy picks its matmul kernel by memory layout) and made `evaluate_orbital` take the coefficients as a contiguous array.
