@@ -129,7 +129,8 @@ def energy_printer(name: str, value: float, output: str = "psi4", **kwargs):
         name (str): Name of the energy term.
         value (float): Value of the energy term in Hartree.
         output (str, optional): Output method. Defaults to "psi4": the propSAPT log,
-            which goes into Psi4's output file (see `prop_sapt.log`).
+            which goes into Psi4's output file once a Psi4 calculation has installed
+            its handler (see `prop_sapt.log`).
 
     Raises:
         ValueError: If an unknown output type is provided.

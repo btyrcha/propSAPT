@@ -15,7 +15,9 @@ match Psi4's when Psi4 fits its own J/K in the same basis (`scf_type df` with
 `df_basis_scf` the `DF_BASIS_SAPT` basis), as for the `matched_psi4_dimer` fixture.
 """
 
+import copy
 import dataclasses
+import logging
 from contextlib import contextmanager
 
 import numpy as np
@@ -54,7 +56,14 @@ class ReplayBackend(Backend):
         nuclear_dipole (np.ndarray): Dipole moment of the nuclei.
         basis (AOBasis | None, optional): The dimer basis set, in the AO order of the
             recorded arrays. Defaults to none.
+        basis_fingerprint (dict | None, optional): The recorded backend's fingerprint of
+            the dimer basis set, which density bundles record. Defaults to none: no
+            bundles then.
+
+    Its bundles are the replay backend's ("replay"), with no wavefunctions.
     """
+
+    name = "replay"
 
     def __init__(
         self,
@@ -67,6 +76,7 @@ class ReplayBackend(Backend):
         dipole_integrals,
         nuclear_dipole,
         basis=None,
+        basis_fingerprint=None,
     ):
 
         super().__init__(
@@ -80,12 +90,13 @@ class ReplayBackend(Backend):
         self._dipole_integrals = [np.array(component) for component in dipole_integrals]
         self._nuclear_dipole = np.array(nuclear_dipole)
         self._basis = basis
+        self._basis_fingerprint = basis_fingerprint
 
     @classmethod
     def record(cls, backend: Backend, basis: AOBasis | None = None) -> "ReplayBackend":
         """
-        The replay of `backend`'s calculation, with copies of all its arrays, and with
-        `basis` as its basis.
+        The replay of `backend`'s calculation, with copies of all its arrays and of its
+        basis fingerprint, if any, and with `basis` as its basis.
 
         Raises:
             ValueError: If the calculation is not RHF: the Hessian of RKS needs the
@@ -117,11 +128,17 @@ class ReplayBackend(Backend):
             dipole_integrals=backend.dipole_integrals(),
             nuclear_dipole=backend.nuclear_dipole(),
             basis=basis,
+            basis_fingerprint=_fingerprint_of(backend),
         )
 
     @property
     def basis(self):
         return super().basis if self._basis is None else self._basis
+
+    def basis_fingerprint(self):
+        if self._basis_fingerprint is None:
+            return super().basis_fingerprint()
+        return copy.deepcopy(self._basis_fingerprint)
 
     def compute_jk(self, lefts, rights):
         """J and K of each pair on the fitted integrals of `Qpq`."""
@@ -160,15 +177,25 @@ class ReplayBackend(Backend):
         return self._nuclear_dipole.copy()
 
 
+def _fingerprint_of(backend: Backend) -> dict | None:
+    """The basis fingerprint of `backend`, None if it has none."""
+
+    try:
+        return copy.deepcopy(backend.basis_fingerprint())
+    except NotImplementedError:
+        return None
+
+
 @contextmanager
 def no_psi4_calls():
     """
     Make every call into Psi4 inside the block fail with an AssertionError naming it:
     all public functions and classes of `psi4.core` and the `PSI4_DRIVER_FUNCTIONS`.
 
-    `psi4.core.print_out` is left alone: the log handler of `prop_sapt.log` writes every
-    record of the `prop_sapt` logger through it, whatever the dimer's backend, which is
-    the one call into Psi4 that stays until another real backend exists.
+    `psi4.core.print_out` included: the Psi4 backend's log handler, installed once a
+    Psi4 dimer has been built in the session, is taken off the `prop_sapt` logger for
+    the block. The test session builds dimers of both backends, and the records go where
+    the one built last sent them.
     """
 
     def tripwire(name):
@@ -178,8 +205,18 @@ def no_psi4_calls():
         return call
 
     with pytest.MonkeyPatch.context() as patch:
+        logger = logging.getLogger("prop_sapt")
+        patch.setattr(
+            logger,
+            "handlers",
+            [
+                h
+                for h in logger.handlers
+                if getattr(h, "_prop_sapt_output", None) != "psi4"
+            ],
+        )
         for name in dir(psi4.core):
-            if name.startswith("_") or name == "print_out":
+            if name.startswith("_"):
                 continue
             if callable(getattr(psi4.core, name)):
                 patch.setattr(psi4.core, name, tripwire(f"psi4.core.{name}"))

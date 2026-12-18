@@ -26,9 +26,11 @@ def stub_terms(monkeypatch, tmp_path):
     monkeypatch.setattr(sapt_driver, "print_sapt_summary", lambda results, **kw: None)
     monkeypatch.chdir(tmp_path)
 
-    # a dimer whose backend has no timers and no scratch files
+    # a dimer whose backend has no timers, no scratch files and no log handler
     return SimpleNamespace(
-        backend=SimpleNamespace(timer=nullcontext, clean_scratch=lambda: None)
+        backend=SimpleNamespace(
+            timer=nullcontext, clean_scratch=lambda: None, log_handler=lambda: None
+        )
     )
 
 

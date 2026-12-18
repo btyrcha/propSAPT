@@ -1,5 +1,6 @@
 """Tests of the self-describing density bundles (`prop_sapt.artifacts`)."""
 
+import dataclasses
 import json
 import warnings
 
@@ -22,6 +23,7 @@ from prop_sapt.artifacts import (
     DENSITIES_FILENAME,
     FORMAT_VERSION,
     ArtifactError,
+    _check_basis,
     _flatten_tree,
     _unflatten_tree,
     density_file_name,
@@ -111,22 +113,30 @@ def test_round_trip(prepare_dimer, matrices, bundle):
     assert densities.fragments == prepare_dimer.fragments
     assert densities.path == bundle
 
+    assert densities.backend == "psi4"
     metadata = densities.metadata
-    assert metadata["format_version"] == FORMAT_VERSION
+    assert metadata["format_version"] == FORMAT_VERSION == 2
     assert metadata["prop_sapt_version"] == __version__
     for key, value in CONVENTIONS.items():
         assert metadata[key] == value
+    assert metadata["ao_order"] == "psi4"
     assert metadata["method"] == {
         "reference": "RHF",
         "functional": None,
         "grac_A": None,
         "grac_B": None,
     }
+    assert metadata["basis"] == prepare_dimer.backend.basis_fingerprint()
     assert metadata["basis"]["nbf"] == prepare_dimer.nbf
     assert metadata["basis"]["blend"] == "AUG-CC-PVTZ"
-    assert metadata["fitting_bases"]["DF_BASIS_SAPT"] == "AUG-CC-PVQZ-RI"
-    assert set(metadata["fitting_bases"]["DF_BASIS_SCF"].split(" + ")) == JKFIT_BLEND
-    assert metadata["psi4_options"]["SCF_TYPE"] == "DIRECT"
+    backend = metadata["backend"]
+    assert list(backend) == ["name", "version", "options", "fitting_bases"]
+    assert backend["name"] == "psi4"
+    assert backend["version"] == psi4.__version__
+    assert backend["fitting_bases"]["DF_BASIS_SAPT"] == "AUG-CC-PVQZ-RI"
+    assert set(backend["fitting_bases"]["DF_BASIS_SCF"].split(" + ")) == JKFIT_BLEND
+    assert backend["options"]["SCF_TYPE"] == "DIRECT"
+    assert not {"psi4_version", "psi4_options", "fitting_bases"} & set(metadata)
     assert metadata["geometry_input"] == HE_H2
     assert metadata["wavefunctions"] == ["A", "B"]
 
@@ -155,14 +165,15 @@ def test_records_the_settings_the_dimer_was_built_with(
 
     metadata = load_densities(path).metadata
     assert metadata["basis"]["blend"] == "AUG-CC-PVTZ"
-    assert metadata["fitting_bases"]["DF_BASIS_SAPT"] == "AUG-CC-PVQZ-RI"
-    assert set(metadata["fitting_bases"]["DF_BASIS_SCF"].split(" + ")) == JKFIT_BLEND
+    backend = metadata["backend"]
+    assert backend["fitting_bases"]["DF_BASIS_SAPT"] == "AUG-CC-PVQZ-RI"
+    assert set(backend["fitting_bases"]["DF_BASIS_SCF"].split(" + ")) == JKFIT_BLEND
     for option, value in {
         "BASIS": "AUG-CC-PVTZ",
         "DF_BASIS_SAPT": "AUG-CC-PVQZ-RI",
         "SCF_TYPE": "DIRECT",
     }.items():
-        assert metadata["psi4_options"][option] == value
+        assert backend["options"][option] == value
 
 
 def test_directory_and_suffix(prepare_dimer, matrices, tmp_path):
@@ -243,6 +254,84 @@ def test_save_checks_matrices(prepare_dimer, tmp_path):
         save_densities(tmp_path / "bundle.npz", {"pol_A": np.eye(3)}, prepare_dimer)
 
 
+def test_save_refuses_backend_entries_json_cannot_store(
+    replay_dimer, monkeypatch, tmp_path
+):
+    """The backend's metadata and basis fingerprint are stored as they are: a value JSON
+    cannot store fails the save, naming it, instead of being stored as its string,
+    which would not load back."""
+
+    nbf = replay_dimer.nbf
+    matrices = {"pol": np.zeros((nbf, nbf))}
+    fingerprint = replay_dimer.backend.basis_fingerprint()
+
+    monkeypatch.setattr(
+        replay_dimer.backend,
+        "_basis_fingerprint",
+        {**fingerprint, "nbf": np.int64(nbf)},
+    )
+    with pytest.raises(
+        TypeError, match=r"ReplayBackend\.basis_fingerprint\(\)\['nbf'\] cannot be"
+    ):
+        save_densities(tmp_path / "a.npz", matrices, replay_dimer)
+
+    monkeypatch.setattr(replay_dimer.backend, "_basis_fingerprint", fingerprint)
+    monkeypatch.setattr(
+        replay_dimer.backend,
+        "metadata",
+        lambda: {"version": "1.0", "settings": {"cutoff": np.float32(1e-6)}},
+    )
+    with pytest.raises(
+        TypeError, match=r"ReplayBackend\.metadata\(\)\['settings'\]\['cutoff'\]"
+    ):
+        save_densities(tmp_path / "b.npz", matrices, replay_dimer)
+
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("nbf", None),
+        ("nbf", "size"),
+        ("nbf", True),
+        ("sha256", None),
+        ("sha256", ""),
+        ("sha256", 1),
+    ],
+    ids=[
+        "nbf-missing",
+        "nbf-str",
+        "nbf-bool",
+        "sha256-missing",
+        "sha256-empty",
+        "sha256-int",
+    ],
+)
+def test_save_needs_the_size_and_digest_of_the_basis(
+    replay_dimer, monkeypatch, tmp_path, key, value
+):
+    """A bundle is checked against a basis set by its number of functions, an int, and
+    its digest, a string: a backend whose fingerprint lacks either cannot save."""
+
+    nbf = replay_dimer.nbf
+    fingerprint = replay_dimer.backend.basis_fingerprint()
+    if value is None:
+        del fingerprint[key]
+    else:
+        fingerprint[key] = value
+    monkeypatch.setattr(replay_dimer.backend, "_basis_fingerprint", fingerprint)
+
+    with pytest.raises(
+        ValueError, match=rf"ReplayBackend\.basis_fingerprint\(\) should give '{key}'"
+    ):
+        save_densities(
+            tmp_path / "bundle.npz", {"pol": np.zeros((nbf, nbf))}, replay_dimer
+        )
+
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_save_warns_for_non_symmetric_matrices(prepare_dimer, matrices, tmp_path):
     """A non-symmetric matrix warns, naming it and pointing at the caller, and is
     saved anyway; loading does not check."""
@@ -278,8 +367,134 @@ def test_checks_against_dimer_geometry_and_basis(prepare_dimer, bundle):
     load_densities(bundle, geometry=shifted, atol=1.0e-3)
 
     other_basis = psi4.core.BasisSet.build(prepare_dimer.dimer, "ORBITAL", "CC-PVDZ")
-    with pytest.raises(ArtifactError, match="'AUG-CC-PVTZ' vs expected 'CC-PVDZ'"):
+    with pytest.raises(
+        ArtifactError, match="nbf differs: .*blend 'AUG-CC-PVTZ' vs 'CC-PVDZ'"
+    ):
         load_densities(bundle, basisset=other_basis)
+
+
+def test_basis_mismatch_names_the_first_difference(prepare_dimer, bundle):
+    """The number of functions and the digest decide; the message names the first other
+    entry that differs, a list by its first differing item."""
+
+    recorded = load_densities(bundle).metadata["basis"]
+
+    shells = [list(shell) for shell in recorded["shells"]]
+    shells[3][2] += 1
+    _rewrite(
+        bundle,
+        metadata_changes={"basis": {**recorded, "shells": shells, "sha256": "0"}},
+    )
+    with pytest.raises(ArtifactError, match=r"shells differ from item 3 on"):
+        load_densities(bundle, prepare_dimer)
+
+    _rewrite(bundle, metadata_changes={"basis": {**recorded, "sha256": "0"}})
+    with pytest.raises(ArtifactError, match="the digests differ"):
+        load_densities(bundle, prepare_dimer)
+
+    # names alone do not decide
+    _rewrite(bundle, metadata_changes={"basis": {**recorded, "blend": "MY-BASIS"}})
+    load_densities(bundle, prepare_dimer)
+
+
+def test_basis_check_needs_both_digests(prepare_dimer, bundle, monkeypatch):
+    """Fingerprints without a digest match nothing, not even each other: the number of
+    functions alone does not tell basis sets apart."""
+
+    recorded = load_densities(bundle).metadata["basis"]
+    without_digest = {key: value for key, value in recorded.items() if key != "sha256"}
+    _rewrite(bundle, metadata_changes={"basis": without_digest})
+    monkeypatch.setattr(
+        prepare_dimer.backend, "basis_fingerprint", lambda: dict(without_digest)
+    )
+
+    with pytest.raises(ArtifactError, match="both fingerprints need 'sha256'"):
+        load_densities(bundle, prepare_dimer)
+
+
+@pytest.mark.parametrize(
+    "recorded, actual",
+    [
+        ({"nbf": 2, "name": "X"}, {"nbf": 2, "name": "Y"}),
+        ({"sha256": "abc"}, {"sha256": "abc"}),
+        ({"nbf": None, "sha256": None}, {"nbf": None, "sha256": None}),
+        ({}, {}),
+    ],
+    ids=["no-digests", "no-sizes", "none", "empty"],
+)
+def test_basis_check_needs_sizes_and_digests(recorded, actual):
+    with pytest.raises(ArtifactError, match="both fingerprints need '(nbf|sha256)'"):
+        _check_basis(recorded, actual, "Density bundle 'x'")
+
+
+def _as_version_1(path):
+    """Rewrites a Psi4 bundle of format version 2 into the layout of version 1, which
+    did not record the backend."""
+
+    with np.load(path, allow_pickle=False) as npz:
+        metadata = json.loads(npz["metadata"].item())
+    backend = metadata.pop("backend")
+    metadata.update(
+        format_version=1,
+        psi4_version=backend["version"],
+        psi4_options=backend["options"],
+        fitting_bases=backend["fitting_bases"],
+    )
+    _rewrite(path, replace={"metadata": np.array(json.dumps(metadata))})
+
+
+def test_reads_format_version_1(prepare_dimer, bundle):
+    """Bundles of format version 1 are Psi4's, and are checked as before."""
+
+    _as_version_1(bundle)
+    densities = load_densities(bundle, prepare_dimer)
+
+    assert densities.metadata["format_version"] == 1
+    assert densities.backend == "psi4"
+    load_densities(bundle, basisset=prepare_dimer.dimer_wfn.basisset())
+    np.testing.assert_array_equal(
+        densities.wavefunction("A").Ca(), prepare_dimer.wfnA.Ca()
+    )
+
+
+def test_bundle_of_another_backend(prepare_dimer, bundle):
+    """A bundle belongs to its backend: its matrices and metadata load without it, but
+    a dimer or a basis set of another backend does not check it, and only Psi4's
+    wavefunctions are rebuilt."""
+
+    _rewrite(
+        bundle, metadata_changes={"backend": {"name": "other"}, "ao_order": "other"}
+    )
+
+    densities = load_densities(bundle)
+    assert densities.backend == "other"
+    assert (
+        densities.wavefunction_data("A")["matrix"]["Ca"].shape[0] == prepare_dimer.nbf
+    )
+
+    with pytest.raises(
+        ArtifactError,
+        match="written with the other backend, but the dimer's backend is psi4",
+    ):
+        load_densities(bundle, prepare_dimer)
+    with pytest.raises(ArtifactError, match="cannot be checked against a Psi4 basis"):
+        load_densities(bundle, basisset=prepare_dimer.dimer_wfn.basisset())
+    with pytest.raises(
+        NotImplementedError, match="needs the psi4 backend, but this one is other"
+    ):
+        densities.wavefunction("A")
+
+
+def test_backend_of_a_density_set_without_format_version(bundle):
+    """A `DensitySet` built by hand without the format version names the entry."""
+
+    densities = load_densities(bundle)
+    metadata = dict(densities.metadata)
+    del metadata["format_version"]
+    hand_built = dataclasses.replace(densities, metadata=metadata)
+
+    with pytest.raises(ArtifactError, match="no 'format_version' metadata entry"):
+        hand_built.backend
 
 
 def test_rejects_non_bundles(tmp_path):
@@ -302,6 +517,9 @@ def test_rejects_non_bundles(tmp_path):
         ({"format_version": "1"}, "invalid format version"),
         ({"spin": "total"}, "unknown convention spin='total'"),
         ({"ao_order": "cca"}, "unknown convention ao_order"),
+        ({"ao_order": "other"}, "expected that of its backend, 'psi4'"),
+        ({"backend": None}, "no valid 'backend' metadata entry"),
+        ({"backend": {"version": "1.0"}}, "no valid 'backend' metadata entry"),
         ({"total_density_factor": 1}, "unknown convention total_density_factor"),
         ({"components": None, "matrices": ["pol_A"]}, "unlisted"),
         ({"geometry": {"units": "angstrom"}}, "invalid geometry metadata"),
@@ -321,6 +539,23 @@ def test_rejects_missing_metadata_entry(bundle):
     _rewrite(bundle, replace={"metadata": np.array(json.dumps(metadata))})
 
     with pytest.raises(ArtifactError, match="no 'basis' metadata entry"):
+        load_densities(bundle)
+
+
+@pytest.mark.parametrize(
+    "stored", [str, float, bool, None], ids=["str", "float", "bool", "missing"]
+)
+def test_rejects_a_basis_without_an_integer_nbf(bundle, stored):
+    """The number of basis functions sizes the matrices: a bundle that does not hold it
+    as an integer fails to load, naming it."""
+
+    basis = load_densities(bundle).metadata["basis"]
+    nbf = basis.pop("nbf")
+    if stored is not None:
+        basis["nbf"] = stored(nbf)
+    _rewrite(bundle, metadata_changes={"basis": basis})
+
+    with pytest.raises(ArtifactError, match="no valid 'nbf'"):
         load_densities(bundle)
 
 
@@ -610,6 +845,25 @@ def test_calc_densities_compress_matrices_is_deprecated(
     # the monomer wavefunctions are saved, not added to the returned matrices
     assert set(rho) == ALL_KEYS
     assert (tmp_path / written).is_file()
+
+
+def test_calc_densities_deprecations_point_at_the_caller(
+    prepare_dimer, cached_components, tmp_path
+):
+    """Both deprecation warnings name the line that calls `calc_densities`, not a line
+    inside propSAPT."""
+
+    with pytest.warns(FutureWarning) as record:
+        calc_densities(
+            prepare_dimer,
+            save_matrices=True,
+            matrices_dir=str(tmp_path),
+            compress_matrices=False,
+        )
+
+    for text in ("`compress_matrices` is deprecated", 'matrix_format="npy") is'):
+        (warning,) = [w for w in record if text in str(w.message)]
+        assert warning.filename == __file__, text
 
 
 def test_calc_densities_rejects_bad_formats(prepare_dimer, cached_components, tmp_path):

@@ -12,11 +12,10 @@ import prop_sapt
 
 ABSOLUTE_IMPORT = re.compile(r"^\s*(?:from|import)\s+prop_sapt\b", re.MULTILINE)
 
-#: The modules that may import Psi4: its backend, and those not yet working through the
-#: backend contract (bundles, runner, configuration and finite field). The SAPT core and
-#: the analysis modules are not among them.
+#: The modules that may import Psi4: its backend, and the Psi4-only ones (runner,
+#: configuration, TREXIO export, finite field, the geometry parser). The SAPT core, the
+#: analysis modules and the bundles are not among them.
 PSI4_MODULES = {
-    "artifacts.py",
     "backends/ao_basis.py",  # for type annotations only
     "backends/psi4_backend.py",
     "backends/psi4_basis.py",
@@ -143,6 +142,7 @@ def _run_without_psi4(module: str, code: str = "") -> subprocess.CompletedProces
     "module",
     [
         "backends",
+        "log",
         "cpscf_solver",
         "helper_SAPT_DF",
         "options",

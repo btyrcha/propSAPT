@@ -5,6 +5,7 @@ real calculations under the settings of `he_h2.py`.
 """
 
 import json
+import logging
 import os
 import shutil
 from pathlib import Path
@@ -230,6 +231,25 @@ def test_basis_overrides_apply_only_to_options_in_use():
     target = psi4.core.get_global_option("DF_BASIS_SAPT")
     assert ri_basis_size(molecule, target) == expected
     assert expected < ri_basis_size(molecule, "aug-cc-pvqz-ri")
+
+
+def test_setup_sends_the_log_into_the_output_file(tmp_path, monkeypatch):
+    """The Psi4 setup installs the Psi4 backend's handler, so that the records before
+    the dimer, e.g. of the basis overrides, are in the run's output file too."""
+
+    logger = logging.getLogger("prop_sapt")
+    monkeypatch.setattr(
+        logger,
+        "handlers",
+        [h for h in logger.handlers if getattr(h, "_prop_sapt_output", None) != "psi4"],
+    )
+    config = resolve_config({"tasks": ["sapt_energy"]}, base_dir=tmp_path)
+
+    runner.setup_psi4(config, str(tmp_path / "output.dat"))
+    logger.info("before the dimer")
+    psi4.core.flush_outfile()
+
+    assert "before the dimer" in (tmp_path / "output.dat").read_text()
 
 
 def test_basis_dirs_make_extra_basis_files_available(tmp_path, monkeypatch):

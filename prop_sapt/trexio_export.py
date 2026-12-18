@@ -20,6 +20,7 @@ Export of the interaction-induced density changes to TREXIO files, to view them 
   normalisation are TREXIO's.
 - **Nuclei:** ghost atoms are nuclei of charge 0 labelled "X". Atoms with an ECP have their
   charge reduced by its core electrons; the ``ecp`` group is not written.
+- **Psi4 only:** the dimer or the bundle has to be of the Psi4 backend.
 - **Optional dependency:** trexio is needed only here, installed with ``pip install trexio``
   or the ``trexio`` extra. It is imported when a file is written.
 
@@ -42,6 +43,7 @@ import psi4
 
 from ._version import __version__
 from .artifacts import DensitySet, density_file_names, load_densities
+from .backends.base import require_backend
 from .natural_orbitals import NaturalOrbitals, density_natural_orbitals
 
 #: How to install the optional trexio package.
@@ -137,6 +139,7 @@ def export_trexio(
         ArtifactError: If a bundle is malformed, or its basis set rebuilt differs from the
             one it records.
         TypeError: If a dict of matrices comes without a `dimer`.
+        NotImplementedError: If the dimer or the bundle is not of the Psi4 backend.
         ValueError: If `relative_cutoff` is not at least 0 and below 1, or the file
             names of two densities differ only in case, so that one would be written
             over the other; nothing is written then.
@@ -154,15 +157,22 @@ def export_trexio(
             f"`relative_cutoff` should be at least 0 and below 1, got {relative_cutoff}!"
         )
 
-    trexio = import_trexio()
-
     if isinstance(densities, (str, os.PathLike)):
         densities = load_densities(densities)
 
+    # the backend before trexio: another backend's user need not install it to learn
+    # that the export needs Psi4
     if isinstance(densities, DensitySet):
-        fragments, basisset = densities.fragments, _bundle_basisset(densities)
+        require_backend(densities.backend, "psi4", "TREXIO export")
     elif dimer is None:
         raise TypeError("`dimer` is needed for its geometry, basis set and orbitals!")
+    else:
+        require_backend(dimer.backend.name, "psi4", "TREXIO export")
+
+    trexio = import_trexio()
+
+    if isinstance(densities, DensitySet):
+        fragments, basisset = densities.fragments, _bundle_basisset(densities)
     else:
         fragments, basisset = dimer.fragments, dimer.get_psi4_basisset()
 

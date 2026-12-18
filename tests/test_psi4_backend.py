@@ -8,7 +8,8 @@ import pytest
 
 from prop_sapt import Dimer
 from prop_sapt.backends import MonomerReference
-from prop_sapt.backends.psi4_backend import Psi4Backend
+from prop_sapt.backends.psi4_backend import Psi4Backend, wavefunction_from_data
+from prop_sapt.backends.psi4_basis import basis_fingerprint
 from prop_sapt.sinfinity import sinfinity
 
 from .he_h2 import OPTIONS
@@ -116,6 +117,43 @@ def test_psi4_attributes_are_the_backends(prepare_dimer):
     assert mol.memory == backend.memory
     assert mol.psi4_options is backend.psi4_options
     assert mol.fitting_bases is backend.fitting_bases
+
+
+def test_what_psi4_saves(prepare_dimer):
+    """What density bundles record of a Psi4 dimer: Psi4's version, options and fitting
+    bases, the fingerprint of the dimer basis set, and `to_file()` data of the monomer
+    wavefunctions, which Psi4 rebuilds."""
+
+    backend = prepare_dimer.backend
+
+    assert backend.name == "psi4"
+    assert backend.metadata() == {
+        "version": psi4.__version__,
+        "options": backend.psi4_options,
+        "fitting_bases": {
+            option: backend.fitting_bases[option]
+            for option in ("DF_BASIS_SCF", "DF_BASIS_SAPT")
+        },
+    }
+
+    fingerprint = backend.basis_fingerprint()
+    assert fingerprint == basis_fingerprint(backend.basisset)
+    assert fingerprint["nbf"] == prepare_dimer.nbf
+    assert len(fingerprint["sha256"]) == 64
+
+    data = backend.wavefunction_data("B")
+    np.testing.assert_array_equal(data["matrix"]["Ca"], backend.wavefunctions["B"].Ca())
+    rebuilt = wavefunction_from_data(data, "monomer B")
+    np.testing.assert_array_equal(rebuilt.Ca(), backend.wavefunctions["B"].Ca())
+
+
+def test_wavefunction_from_data_names_the_basis():
+    data = {"string": {"basisname": "NO-SUCH-BASIS"}}
+
+    with pytest.raises(
+        RuntimeError, match="could not rebuild the wavefunction of here"
+    ):
+        wavefunction_from_data(data, "here")
 
 
 @pytest.mark.parametrize("attribute", ["wfnA", "mints", "dimer"])

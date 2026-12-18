@@ -1,10 +1,13 @@
-"""Psi4 basis sets as the AO basis of propSAPT's analysis functions.
+"""Psi4 basis sets as the AO basis of propSAPT's analysis functions, and as recorded in
+density bundles.
 
 The functions of `prop_sapt.evaluate`, `prop_sapt.partition`, `prop_sapt.cubes` and
 `prop_sapt.forces` work from a `prop_sapt.backends.AOBasis`. They take a Psi4 basis set
 as well: `prop_sapt.backends.ao_basis.as_ao_basis` makes a `Psi4Basis` of it.
+`basis_fingerprint` is the Psi4 backend's `Backend.basis_fingerprint`.
 """
 
+import hashlib
 from collections.abc import Iterator
 
 import numpy as np
@@ -227,3 +230,39 @@ def option_basis(molecule: psi4.core.Molecule) -> Psi4Basis:
     """The basis set of the current `BASIS` option, built for a Psi4 molecule."""
 
     return Psi4Basis(psi4.core.Wavefunction.build(molecule).basisset())
+
+
+def basis_fingerprint(basisset: psi4.core.BasisSet) -> dict:
+    """
+    Name, size and shell structure of a basis set, with a SHA-256 digest of its shells
+    (centers, angular momenta, exponents and coefficients), as density bundles record
+    it, see `prop_sapt.backends.Backend.basis_fingerprint`.
+    """
+
+    digest = hashlib.sha256()
+    digest.update(f"puream={int(basisset.has_puream())}".encode())
+
+    shells = []
+    for index in range(basisset.nshell()):
+        shell = basisset.shell(index)
+        center = basisset.shell_to_center(index)
+        nprimitive = shell.nprimitive
+        shells.append([center, shell.am, nprimitive])
+
+        digest.update(np.array([center, shell.am, nprimitive], dtype="<i8").tobytes())
+        digest.update(
+            np.array(
+                [shell.exp(k) for k in range(nprimitive)]
+                + [shell.original_coef(k) for k in range(nprimitive)],
+                dtype="<f8",
+            ).tobytes()
+        )
+
+    return {
+        "name": basisset.name(),
+        "blend": basisset.blend(),
+        "puream": bool(basisset.has_puream()),
+        "nbf": basisset.nbf(),
+        "shells": shells,
+        "sha256": digest.hexdigest(),
+    }

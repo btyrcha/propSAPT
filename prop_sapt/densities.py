@@ -1,13 +1,18 @@
 import logging
 import os
-import warnings
 from collections.abc import Mapping
 from pathlib import Path
 import numpy as np
 import opt_einsum as oe
 from .molecule import Dimer
-from .artifacts import DENSITIES_FILENAME, density_file_names, save_densities
-from .checks import check_symmetric
+from .artifacts import (
+    DENSITIES_FILENAME,
+    artifact_metadata,
+    density_file_names,
+    save_densities,
+)
+from .backends.base import require_backend
+from .checks import _warn_outside_package, check_symmetric
 from .cubes import Cube
 from .trexio_export import (
     ENCODING,
@@ -119,6 +124,10 @@ def calc_densities(
 
     Raises:
         TrexioExportError: If `save_trexio` is set and trexio is not installed.
+        NotImplementedError: If `save_trexio` or ``matrix_format="npy"`` is set for a
+            dimer whose backend is not Psi4, or the bundle for one whose backend cannot
+            save bundles (see `prop_sapt.artifacts.artifact_metadata`, which may raise
+            a TypeError or ValueError too); all are checked before the calculation.
 
     Returns:
         dict[str, np.ndarray]: Density matrices keyed "<component>_A", "<component>_B"
@@ -129,8 +138,19 @@ def calc_densities(
 
     orbital_basis = orbital_basis.upper()
     matrix_format = _resolve_matrix_format(matrix_format, compress_matrices)
+    # the Psi4-only outputs, checked before the calculation
+    if save_matrices and matrix_format == "npy":
+        require_backend(
+            dimer.backend.name, "psi4", 'matrix_format="npy" (with Psi4\'s .npy files)'
+        )
     if save_trexio:
+        # the backend first: another backend's user need not install trexio to learn
+        # that the export needs Psi4
+        require_backend(dimer.backend.name, "psi4", "TREXIO export")
         import_trexio()  # before the calculation, which it would otherwise end
+    if save_matrices and matrix_format == "npz":
+        # whether the backend can save the bundle, written before any other file
+        artifact_metadata(dimer)
 
     try:
         # one CPSCF J/K object of the `cpscf_type` option for both monomers
@@ -211,7 +231,8 @@ def calc_densities(
             )
 
             logger.info(
-                f"Density matrices and monomer wavefunctions saved into {bundle}.\n"
+                f"Density matrices saved into the bundle {bundle}, with their metadata "
+                "and the monomer wavefunctions the backend stores.\n"
                 "To load use `prop_sapt.load_densities`."
             )
 
@@ -223,7 +244,7 @@ def calc_densities(
                 "geometry, basis set and conventions, read it with "
                 "`prop_sapt.load_densities`."
             )
-            warnings.warn(message, FutureWarning, stacklevel=2)
+            _warn_outside_package(message, FutureWarning)
             logger.warning(message)
 
             for key, matrix in rho_ao.items():
@@ -281,11 +302,10 @@ def _resolve_matrix_format(matrix_format: str | None, compress_matrices) -> str:
             raise TypeError(
                 "`compress_matrices` is deprecated, use `matrix_format` alone!"
             )
-        warnings.warn(
+        _warn_outside_package(
             '`compress_matrices` is deprecated, use `matrix_format="npz"` (the default) '
             'or `matrix_format="npy"`.',
             FutureWarning,
-            stacklevel=3,
         )
         matrix_format = "npz" if compress_matrices else "npy"
 

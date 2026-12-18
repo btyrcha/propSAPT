@@ -249,9 +249,12 @@ visualization, :file:`delta_dm_<key>.cube`. The ``Ind`` and ``Disp`` densities a
 differ from ``ind`` and ``disp`` only in case, which macOS and Windows file systems do not
 tell apart. With :python:`save_matrices=True` the matrices are saved, always in the AO
 basis, into one self-describing bundle, :file:`densities.npz`. It also holds the monomer
-wavefunctions and the metadata: the geometry and its fragments, the basis set and the
-fitting bases, the method, the Psi4 and propSAPT options, the versions, and the
-conventions. The basis sets and the Psi4 options are those the dimer was built with.
+wavefunctions and the metadata: the backend that made it (Psi4) with its version, options
+and fitting bases, the geometry and its fragments, the basis set, the method, the
+propSAPT options, the versions, and the conventions. The basis sets and the options are
+those the dimer was built with. A bundle is read with the backend that made it: its
+matrices and metadata load anywhere, but it is checked only against a dimer of that
+backend, and only Psi4's wavefunctions are rebuilt.
 With :python:`save_cubes` or :python:`save_trexio` the metadata also lists the cube and
 TREXIO files requested. They are written after the bundle, so that a failed or
 interrupted export cannot lose the matrices; a file listed may then be missing, and TREXIO
@@ -268,7 +271,32 @@ conventions and, if asked, that the matrices belong to a geometry, a dimer or a 
    rho_total = densities.total("total_A")   # both spins, 2 * rho
    densities.fragments.A.atoms              # fragment structure
    densities.metadata["basis"]["blend"]     # e.g. "AUG-CC-PVTZ"
+   densities.backend                        # "psi4"
    wfn_A = densities.wavefunction("A")      # psi4.core.Wavefunction of monomer A
+
+Bundles of propSAPT 0.4.0 and 0.5.0 (``metadata["format_version"]`` 1) still load. They
+are Psi4's and hold Psi4's entries at the top level of the metadata, where newer bundles
+(format version 2) hold them under ``"backend"``; ``densities.backend`` gives the
+backend's name for both:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Entry
+     - Format version 2
+     - Format version 1
+   * - Backend
+     - ``metadata["backend"]["name"]``
+     - not recorded: Psi4
+   * - Psi4 version
+     - ``metadata["backend"]["version"]``
+     - ``metadata["psi4_version"]``
+   * - Psi4 options
+     - ``metadata["backend"]["options"]``
+     - ``metadata["psi4_options"]``
+   * - Fitting basis sets
+     - ``metadata["backend"]["fitting_bases"]``
+     - ``metadata["fitting_bases"]``
 
 A bundle that does not match raises :class:`~prop_sapt.artifacts.ArtifactError`.
 :func:`~prop_sapt.artifacts.save_densities` writes a bundle of any AO matrices of a dimer.
@@ -589,9 +617,14 @@ Output and logging
 ~~~~~~~~~~~~~~~~~~
 
 propSAPT writes its output through Python's :mod:`logging`, under the ``prop_sapt``
-logger, and by default into Psi4's output file next to Psi4's own output. Each module
-logs under its own name, e.g. ``prop_sapt.cpscf_solver`` for the CPSCF iterations, so
-the standard ``logging`` calls quiet or redirect any part of it:
+logger, and by default into Psi4's output file next to Psi4's own output, from the
+moment a Psi4 calculation starts: a :class:`~prop_sapt.Dimer`, the finite field
+functions or the runner. Anything logged before follows Python's logging defaults.
+A dimer of another backend (:meth:`~prop_sapt.Dimer.from_backend`) sends the output
+where that backend says instead. Use one backend per run: with dimers of two backends,
+the output goes where the one built last sends it. Each module logs under its own name,
+e.g. ``prop_sapt.cpscf_solver`` for the CPSCF iterations, so the standard ``logging``
+calls quiet or redirect any part of it:
 
 .. code-block:: python
 

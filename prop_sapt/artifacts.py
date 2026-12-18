@@ -5,15 +5,21 @@ bundle that records what they are, and a loader that checks them before use.
 `calc_densities(..., save_matrices=True)` writes the bundle ``densities.npz``;
 `load_densities` reads it back. The bundle holds
 
-- ``metadata``: a JSON document (a 0-d string array) with the conventions, the method,
-  the basis set, the Psi4 and propSAPT options, the versions, and the geometry with its
-  fragments (`prop_sapt.fragments.DimerFragments`);
+- ``metadata``: a JSON document (a 0-d string array) with the conventions, the backend
+  that made the bundle with its version and settings, the method, the basis set, the
+  propSAPT options, the versions, and the geometry with its fragments
+  (`prop_sapt.fragments.DimerFragments`);
 - ``delta_dm_<key>``: the density matrices, e.g. ``delta_dm_pol_A``;
-- ``wfn_mon_A`` and ``wfn_mon_B``: the monomer wavefunctions, Psi4's
-  `Wavefunction.to_file()` data with its arrays stored as entries ``wfn_mon_A/...``
-  and everything else in a JSON manifest.
+- ``wfn_mon_A`` and ``wfn_mon_B``: the monomer wavefunctions, if the backend stores any,
+  in its own form (Psi4's: `Wavefunction.to_file()` data), with their arrays stored as
+  entries ``wfn_mon_A/...`` and everything else in a JSON manifest.
 
 Nothing in the bundle is pickled: it is written and read with ``allow_pickle=False``.
+
+A bundle belongs to the backend that made it (``metadata["backend"]["name"]``, see
+`prop_sapt.backends.Backend`): its matrices and metadata load without any backend, but
+rebuilding its wavefunctions and checking it against a dimer or a basis set need that
+backend. Bundles of format version 1, which do not record their backend, are Psi4's.
 
 Files of single densities, such as the ``.cube`` files written by `calc_densities`, are
 named by `density_file_name`: ``delta_dm_<key>``, except that the keys "Ind" and "Disp",
@@ -21,9 +27,11 @@ which differ from "ind" and "disp" only in case, are named "ind-total" and "disp
 (e.g. ``delta_dm_ind-total_A.cube``). Inside the bundle the entries keep the keys.
 
 Conventions (`CONVENTIONS`): the matrices are in the AO basis of the dimer basis set, in
-Psi4 AO order, for one spin (the ``Da`` convention of the matrices `calc_densities`
-returns). The total density of a closed-shell system is twice the stored matrix, see
-`DensitySet.total`; the ``.cube`` files written by `calc_densities` hold the total density.
+the AO order of the bundle's backend (``ao_order``, the backend's name: one order per
+backend, so a setting of the backend that changes it is part of its basis fingerprint),
+for one spin (the ``Da`` convention of the matrices `calc_densities` returns). The total
+density of a closed-shell system is twice the stored matrix, see `DensitySet.total`; the
+``.cube`` files written by `calc_densities` hold the total density.
 
 Classes
 -------
@@ -48,16 +56,15 @@ density_file_names
 """
 
 import datetime
-import hashlib
 import json
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
-import psi4
 
 from ._version import __version__
+from .backends.base import require_backend
 from .checks import check_symmetric
 from .fragments import DimerFragments, parse_fragments
 from .options import get_propsapt_options
@@ -66,15 +73,19 @@ from .options import get_propsapt_options
 DENSITIES_FILENAME = "densities.npz"
 #: Value of the ``format`` metadata entry.
 DENSITIES_FORMAT = "propsapt-densities"
-#: Version of the bundle layout and metadata, raised on incompatible changes.
-FORMAT_VERSION = 1
-#: Conventions of the stored matrices, recorded in and checked on every bundle.
+#: Version of the bundle layout and metadata, raised on incompatible changes. Version 2
+#: records the backend; version 1 bundles are Psi4's.
+FORMAT_VERSION = 2
+#: Conventions of the stored matrices, recorded in and checked on every bundle; also
+#: ``ao_order``, the name of the bundle's backend.
 CONVENTIONS = {
     "orbital_basis": "AO",
-    "ao_order": "psi4",
     "spin": "alpha",
     "total_density_factor": 2,
 }
+
+# the backend of the bundles of format version 1, which did not record it
+_VERSION_1_BACKEND = "psi4"
 
 #: Prefix of the names of the files of single densities, e.g. their cubes: see
 #: `density_file_name`.
@@ -105,8 +116,9 @@ class DensitySet:
     Density matrices read from a bundle by `load_densities`, with their metadata.
     """
 
-    #: Density matrices by key (e.g. "pol_A", "pol_B", "pol"): AO basis, Psi4 AO order,
-    #: one spin, as `calc_densities` returns them. See `total` for the total density.
+    #: Density matrices by key (e.g. "pol_A", "pol_B", "pol"): AO basis, the AO order of
+    #: the bundle's backend, one spin, as `calc_densities` returns them. See `total` for
+    #: the total density.
     matrices: dict[str, np.ndarray]
     #: The metadata of the bundle, see `prop_sapt.artifacts`.
     metadata: dict
@@ -114,6 +126,13 @@ class DensitySet:
     fragments: DimerFragments
     #: Path of the bundle.
     path: Path
+
+    @property
+    def backend(self) -> str:
+        """Name of the backend that made the bundle, e.g. "psi4", see
+        `prop_sapt.backends.Backend.name`."""
+
+        return _backend_name(self.metadata, f"Density bundle '{self.path}'")
 
     @property
     def components(self) -> tuple[str, ...]:
@@ -136,14 +155,18 @@ class DensitySet:
 
     def wavefunction_data(self, monomer: str) -> dict:
         """
-        Monomer wavefunction data as written by Psi4's `Wavefunction.to_file()`, read
-        from the bundle without building any Psi4 object.
+        Monomer wavefunction data in the form of the bundle's backend, read without any
+        backend: for Psi4, as written by `Wavefunction.to_file()`.
 
         Args:
             monomer (str): "A" or "B".
 
+        Raises:
+            KeyError: If the bundle holds no wavefunction of the monomer.
+
         Returns:
-            dict: e.g. ``data["matrix"]["Da"]`` or ``data["vector"]["epsilon_a"]``.
+            dict: e.g. ``data["matrix"]["Da"]`` or ``data["vector"]["epsilon_a"]`` of
+                Psi4's.
         """
 
         if monomer not in self.metadata["wavefunctions"]:
@@ -156,9 +179,10 @@ class DensitySet:
             manifest = json.loads(npz[_WAVEFUNCTION_ENTRY.format(monomer)].item())
             return _unflatten_tree(manifest, npz)
 
-    def wavefunction(self, monomer: str) -> psi4.core.Wavefunction:
+    def wavefunction(self, monomer: str):
         """
-        Monomer wavefunction rebuilt with Psi4's `Wavefunction.from_file`.
+        Monomer wavefunction of a Psi4 bundle, rebuilt with Psi4's
+        `Wavefunction.from_file`.
 
         Psi4 builds the orbital basis set by its name, so a basis set given by per-element
         overrides or read from a basis set directory has to be available to Psi4 in the
@@ -168,51 +192,63 @@ class DensitySet:
             monomer (str): "A" or "B".
 
         Raises:
+            NotImplementedError: If the bundle is not Psi4's.
             RuntimeError: If Psi4 cannot rebuild the wavefunction, e.g. its basis set.
 
         Returns:
             psi4.core.Wavefunction: The monomer wavefunction.
         """
 
-        data = self.wavefunction_data(monomer)
-        try:
-            return psi4.core.Wavefunction.from_file(data)
-        except Exception as err:  # Psi4 and QCDB raise their own exception types
-            raise RuntimeError(
-                f"Psi4 could not rebuild the wavefunction of monomer {monomer} from "
-                f"'{self.path}' (orbital basis {data['string']['basisname']!r}, "
-                f"{self.metadata['basis']['blend']!r}): {err}. A basis set from "
-                "per-element overrides or a basis set directory has to be made available "
-                "to Psi4 first; `wavefunction_data` needs no basis set."
-            ) from err
+        require_backend(self.backend, "psi4", "Rebuilding a bundle's wavefunction")
+        from .backends.psi4_backend import wavefunction_from_data
+
+        return wavefunction_from_data(
+            self.wavefunction_data(monomer),
+            f"monomer {monomer} from '{self.path}' "
+            f"({self.metadata['basis'].get('blend')!r}; `wavefunction_data` needs no "
+            "basis set)",
+        )
 
     def check(
         self,
         dimer=None,
         geometry: "DimerFragments | str | os.PathLike | None" = None,
-        basisset: psi4.core.BasisSet | None = None,
+        basisset=None,
         atol: float = 1.0e-6,
     ):
         """
         Check that the bundle belongs to a dimer, a geometry and/or a basis set.
 
         Args:
-            dimer (Dimer | None, optional): Check the geometry, fragments and basis set
-                against this dimer. Defaults to None.
+            dimer (Dimer | None, optional): Check the backend, the geometry, the fragments
+                and the basis set against this dimer. Defaults to None.
             geometry (DimerFragments | str | os.PathLike | None, optional): Check the
                 geometry and fragments against these fragments, a geometry string or a
                 geometry file (see `prop_sapt.fragments.parse_fragments`).
                 Defaults to None.
-            basisset (psi4.core.BasisSet | None, optional): Check the basis set against
-                this one. Defaults to None.
+            basisset (psi4.core.BasisSet | None, optional): Check the basis set of a
+                Psi4 bundle against this one. Defaults to None.
             atol (float, optional): Largest coordinate difference allowed, in bohr.
                 Defaults to 1e-6.
 
         Raises:
-            ArtifactError: Naming the first difference found.
+            ArtifactError: Naming the first difference found; also if the dimer's
+                backend, or that of `basisset` (Psi4), is not the bundle's.
         """
 
         where = f"Density bundle '{self.path}'"
+
+        if dimer is not None and dimer.backend.name != self.backend:
+            raise ArtifactError(
+                f"{where} was written with the {self.backend} backend, but the dimer's "
+                f"backend is {dimer.backend.name}: a bundle is read with the backend "
+                "that made it."
+            )
+        if basisset is not None and self.backend != "psi4":
+            raise ArtifactError(
+                f"{where} was written with the {self.backend} backend, so it cannot be "
+                "checked against a Psi4 basis set."
+            )
 
         expected = []
         if dimer is not None:
@@ -231,44 +267,69 @@ class DensitySet:
                 ) from err
 
         if dimer is not None:
-            _check_basis(self.metadata["basis"], dimer.dimer_wfn.basisset(), where)
+            _check_basis(
+                self.metadata["basis"], dimer.backend.basis_fingerprint(), where
+            )
         if basisset is not None:
-            _check_basis(self.metadata["basis"], basisset, where)
+            from .backends.psi4_basis import basis_fingerprint
+
+            _check_basis(self.metadata["basis"], basis_fingerprint(basisset), where)
 
 
 def artifact_metadata(dimer) -> dict:
     """
-    Metadata of a dimer recorded in a bundle: format, versions, conventions, method,
-    basis set, options, geometry and fragments. The basis sets and the Psi4 options are
-    those the dimer was built with, whatever the options are now.
+    Metadata of a dimer recorded in a bundle: format, versions, the backend with its
+    version and settings (`prop_sapt.backends.Backend.metadata`), conventions, method,
+    basis set, options, geometry and fragments. The settings are those the dimer was
+    built with, whatever the options are now.
 
     Args:
         dimer (Dimer): The dimer.
+
+    Raises:
+        NotImplementedError: If the dimer's backend cannot save bundles: it has no name
+            or no basis fingerprint.
+        TypeError: If the backend's metadata or basis fingerprint holds a value that
+            JSON cannot store as it is.
+        ValueError: If the basis fingerprint has no int "nbf" or no str "sha256".
 
     Returns:
         dict: JSON-serialisable metadata, without the entries describing the stored
             matrices, which `save_densities` adds.
     """
 
+    backend = dimer.backend
+    owner = type(backend).__name__
+    if backend.name is None:
+        raise NotImplementedError(
+            f"{owner} has no `name`, which density bundles record."
+        )
+
+    # stored as they are, so that they load back as they were given
+    settings = backend.metadata()
+    _check_json(settings, f"{owner}.metadata()")
+    fingerprint = backend.basis_fingerprint()
+    _check_json(fingerprint, f"{owner}.basis_fingerprint()")
+    _check_fingerprint(fingerprint, f"{owner}.basis_fingerprint()")
+
     return {
         "format": DENSITIES_FORMAT,
         "format_version": FORMAT_VERSION,
         "created": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "prop_sapt_version": __version__,
-        "psi4_version": psi4.__version__,
+        "backend": {
+            "name": backend.name,
+            **{key: value for key, value in settings.items() if key != "name"},
+        },
         **CONVENTIONS,
+        "ao_order": backend.name,
         "method": {
             "reference": dimer.reference,
             "functional": dimer.functional,
             "grac_A": dimer.grac_A,
             "grac_B": dimer.grac_B,
         },
-        "basis": _basis_fingerprint(dimer.dimer_wfn.basisset()),
-        "fitting_bases": {
-            option: dimer.fitting_bases[option]
-            for option in ("DF_BASIS_SCF", "DF_BASIS_SAPT")
-        },
-        "psi4_options": dimer.psi4_options,
+        "basis": fingerprint,
         "propsapt_options": get_propsapt_options(),
         "geometry": dimer.fragments.to_dict(),
         "geometry_input": dimer.geometry,
@@ -293,11 +354,17 @@ def save_densities(
         dimer (Dimer): The dimer the matrices belong to.
         metadata (Mapping | None, optional): Additional top-level metadata entries; they
             cannot replace the entries written here. Defaults to None.
-        wavefunctions (bool, optional): Also store the monomer wavefunctions.
+        wavefunctions (bool, optional): Also store the monomer wavefunctions, if the
+            dimer's backend gives them (`prop_sapt.backends.Backend.wavefunction_data`).
             Defaults to True.
 
     Raises:
-        ValueError: If a matrix is not (nbf, nbf), or `metadata` repeats an entry.
+        ValueError: If a matrix is not (nbf, nbf), or `metadata` repeats an entry; also
+            if the dimer's backend gives no valid basis fingerprint, see
+            `artifact_metadata`.
+        TypeError: If the backend's metadata or basis fingerprint holds a value that
+            JSON cannot store as it is.
+        NotImplementedError: If the dimer's backend cannot save bundles.
 
     Warns:
         InvariantWarning: If a matrix is not symmetric within the `check_symmetry_atol`
@@ -338,9 +405,12 @@ def save_densities(
     record["wavefunctions"] = []
 
     if wavefunctions:
-        for monomer, wfn in (("A", dimer.wfnA), ("B", dimer.wfnB)):
+        for monomer in ("A", "B"):
+            data = dimer.backend.wavefunction_data(monomer)
+            if data is None:
+                continue
             entry = _WAVEFUNCTION_ENTRY.format(monomer)
-            manifest, wfn_arrays = _flatten_tree(wfn.to_file(), entry)
+            manifest, wfn_arrays = _flatten_tree(data, entry)
             arrays[entry] = np.array(json.dumps(manifest))
             arrays.update(wfn_arrays)
             record["wavefunctions"].append(monomer)
@@ -351,6 +421,8 @@ def save_densities(
             raise ValueError(f"Metadata entries {repeated} are written by propSAPT!")
         record.update(metadata)
 
+    # `default=str` serves the caller's entries and the options: the backend's were
+    # checked to be JSON as they are, by `artifact_metadata`
     arrays[_METADATA_ENTRY] = np.array(json.dumps(record, default=str))
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -364,7 +436,7 @@ def load_densities(
     dimer=None,
     *,
     geometry: "DimerFragments | str | os.PathLike | None" = None,
-    basisset: psi4.core.BasisSet | None = None,
+    basisset=None,
     atol: float = 1.0e-6,
 ) -> DensitySet:
     """
@@ -376,13 +448,13 @@ def load_densities(
 
     Args:
         path (str | os.PathLike): The bundle, or a directory holding ``densities.npz``.
-        dimer (Dimer | None, optional): Check geometry, fragments and basis set against
-            this dimer. Defaults to None.
+        dimer (Dimer | None, optional): Check backend, geometry, fragments and basis set
+            against this dimer. Defaults to None.
         geometry (DimerFragments | str | os.PathLike | None, optional): Check geometry and
             fragments against these fragments, a geometry string or a geometry file.
             Defaults to None.
-        basisset (psi4.core.BasisSet | None, optional): Check the basis set against this
-            one. Defaults to None.
+        basisset (psi4.core.BasisSet | None, optional): Check the basis set of a Psi4
+            bundle against this one. Defaults to None.
         atol (float, optional): Largest coordinate difference allowed, in bohr.
             Defaults to 1e-6.
 
@@ -555,76 +627,148 @@ def _read_metadata(npz, where: str) -> dict:
                 f"expected {expected!r}."
             )
 
+    backend = _backend_name(metadata, where)
+    if metadata.get("ao_order") != backend:
+        raise ArtifactError(
+            f"{where} uses an unknown convention ao_order={metadata.get('ao_order')!r}, "
+            f"expected that of its backend, {backend!r}."
+        )
+
     for key in ("matrices", "components", "basis", "geometry", "wavefunctions"):
         if key not in metadata:
             raise ArtifactError(f"{where} has no '{key}' metadata entry.")
 
+    basis = metadata["basis"]
+    nbf = basis.get("nbf") if isinstance(basis, Mapping) else None
+    if isinstance(nbf, bool) or not isinstance(nbf, int):
+        raise ArtifactError(
+            f"{where} has no valid 'nbf' in its 'basis' metadata entry, the number of "
+            f"basis functions as an integer, but {nbf!r}."
+        )
+
     return metadata
 
 
-def _basis_fingerprint(basisset: psi4.core.BasisSet) -> dict:
-    """
-    Name, size and shell structure of a basis set, with a SHA-256 digest of its shells
-    (centers, angular momenta, exponents and coefficients).
-    """
+def _backend_name(metadata: Mapping, where: str) -> str:
+    """The name of the backend a bundle was written with: recorded since format version
+    2, Psi4 in version 1."""
 
-    digest = hashlib.sha256()
-    digest.update(f"puream={int(basisset.has_puream())}".encode())
+    if "format_version" not in metadata:
+        raise ArtifactError(f"{where} has no 'format_version' metadata entry.")
+    if metadata["format_version"] < 2:
+        return _VERSION_1_BACKEND
 
-    shells = []
-    for index in range(basisset.nshell()):
-        shell = basisset.shell(index)
-        center = basisset.shell_to_center(index)
-        nprimitive = shell.nprimitive
-        shells.append([center, shell.am, nprimitive])
-
-        digest.update(np.array([center, shell.am, nprimitive], dtype="<i8").tobytes())
-        digest.update(
-            np.array(
-                [shell.exp(k) for k in range(nprimitive)]
-                + [shell.original_coef(k) for k in range(nprimitive)],
-                dtype="<f8",
-            ).tobytes()
+    backend = metadata.get("backend")
+    if not isinstance(backend, Mapping) or not isinstance(backend.get("name"), str):
+        raise ArtifactError(
+            f"{where} has no valid 'backend' metadata entry, a JSON object with the "
+            f"backend's name, but {backend!r}."
         )
 
-    return {
-        "name": basisset.name(),
-        "blend": basisset.blend(),
-        "puream": bool(basisset.has_puream()),
-        "nbf": basisset.nbf(),
-        "shells": shells,
-        "sha256": digest.hexdigest(),
-    }
+    return backend["name"]
 
 
-def _check_basis(recorded: Mapping, basisset: psi4.core.BasisSet, where: str):
-    """Raises `ArtifactError` if a basis set differs from the recorded fingerprint."""
+def _check_json(value, what: str):
+    """Raises `TypeError` if `json.dumps` refuses `value`, a backend's metadata or basis
+    fingerprint named `what`, naming its first entry that JSON cannot store."""
 
-    actual = _basis_fingerprint(basisset)
+    try:
+        json.dumps(value)
+    except TypeError as err:
+        raise TypeError(
+            f"{what}{_non_json_path(value)} cannot be stored in a density bundle, which "
+            f"holds the backend's metadata and basis fingerprint as JSON: {err}."
+        ) from err
 
-    for key in ("nbf", "puream", "shells", "sha256"):
-        if recorded.get(key) == actual[key]:
-            continue
 
-        if key == "shells":
-            mine, theirs = recorded.get("shells") or [], actual["shells"]
+def _non_json_path(value) -> str:
+    """The path of the first entry of `value` that `json.dumps` refuses, e.g.
+    "['nbf']"; "" for `value` itself."""
+
+    if isinstance(value, dict):
+        items = value.items()
+    elif isinstance(value, (list, tuple)):
+        items = enumerate(value)
+    else:
+        return ""
+
+    for key, item in items:
+        try:
+            json.dumps(item)
+        except TypeError:
+            return f"[{key!r}]{_non_json_path(item)}"
+
+    return ""
+
+
+def _check_fingerprint(fingerprint: Mapping, what: str):
+    """Raises `ValueError` if a basis fingerprint, the backend's named `what`, has no int
+    "nbf" or no non-empty str "sha256", which the checks of the bundle need."""
+
+    nbf, digest = fingerprint.get("nbf"), fingerprint.get("sha256")
+    if isinstance(nbf, bool) or not isinstance(nbf, int):
+        raise ValueError(
+            f"{what} should give 'nbf', the number of basis functions, as an int, not "
+            f"{nbf!r}."
+        )
+    if not isinstance(digest, str) or not digest:
+        raise ValueError(
+            f"{what} should give 'sha256', a digest of the basis set, as a non-empty "
+            f"str, not {digest!r}."
+        )
+
+
+def _check_basis(recorded: Mapping, actual: Mapping, where: str):
+    """
+    Raises `ArtifactError` if the fingerprint of a basis set (see
+    `prop_sapt.backends.Backend.basis_fingerprint`) differs from a bundle's in its number
+    of functions or its digest. The message names the first other entry that differs
+    (e.g. a shell; lists by their first differing item) and the names that differ.
+    Fingerprints without both entries match nothing.
+    """
+
+    for key in ("nbf", "sha256"):
+        if recorded.get(key) is None or actual.get(key) is None:
+            raise ArtifactError(
+                f"{where} cannot be checked against the basis set: both fingerprints "
+                f"need {key!r} (bundle {recorded.get(key)!r}, expected "
+                f"{actual.get(key)!r})."
+            )
+
+    if all(recorded[key] == actual[key] for key in ("nbf", "sha256")):
+        return
+
+    differing = [
+        key for key in actual if key != "sha256" and recorded.get(key) != actual[key]
+    ]
+    names = [key for key in differing if isinstance(actual[key], str)]
+    structure = sorted(
+        (key for key in differing if key not in names), key=lambda key: key != "nbf"
+    )
+
+    if structure:
+        key = structure[0]
+        mine, theirs = recorded.get(key), actual[key]
+        if isinstance(mine, list) and isinstance(theirs, list):
             index = next(
                 (i for i, (a, b) in enumerate(zip(mine, theirs)) if a != b),
                 min(len(mine), len(theirs)),
             )
             detail = (
-                f"shells differ from shell {index} on ({len(mine)} vs {len(theirs)} "
-                "shells; [center, am, nprimitive])"
+                f"{key} differ from item {index} on ({len(mine)} vs {len(theirs)} "
+                "items)"
             )
-        elif key == "sha256":
-            detail = "shell exponents or coefficients differ"
         else:
-            detail = f"{key} differs: {recorded.get(key)!r} vs {actual[key]!r}"
+            detail = f"{key} differs: {mine!r} vs {theirs!r}"
+    else:
+        detail = "the digests differ (e.g. exponents or contraction coefficients)"
 
-        raise ArtifactError(
-            f"{where} does not match the basis set (bundle {recorded.get('blend')!r} vs "
-            f"expected {actual['blend']!r}): {detail}."
-        )
+    context = "".join(
+        f"; {key} {recorded.get(key)!r} vs {actual[key]!r}" for key in names
+    )
+    raise ArtifactError(
+        f"{where} does not match the basis set (bundle vs expected): {detail}{context}."
+    )
 
 
 def _split_monomer(key: str) -> tuple[str, str]:
